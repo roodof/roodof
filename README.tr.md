@@ -99,7 +99,7 @@ Taşınabilir Windows paketinde `roodof` yerine `Roodof.cmd` kullanılır. Tüm 
 
 ## Destek ve katkı
 
-Soru ve hata bildirimi: [GitHub issues](https://github.com/roodof/roodof/issues) veya plersolutions1st@gmail.com. Lütfen önbellek, arşiv veya ajan kaydı ekleme. Katkı için [CONTRIBUTING.md](CONTRIBUTING.md), güvenlik bildirimleri için [SECURITY.md](SECURITY.md). Testler: `python -m pytest`.
+Soru ve hata bildirimi: [GitHub issues](https://github.com/roodof/roodof/issues) veya support@roodof.com. Lütfen önbellek, arşiv veya ajan kaydı ekleme. Katkı için [CONTRIBUTING.md](CONTRIBUTING.md), güvenlik bildirimleri için [SECURITY.md](SECURITY.md). Testler: `python -m pytest`.
 
 ## Lisans
 

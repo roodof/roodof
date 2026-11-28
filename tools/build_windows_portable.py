@@ -156,7 +156,7 @@ shutil.copy2(out/'PLER.cmd', out/'Roodof.cmd')
     'This package bundles Electron '+desktop_version+'; no browser or WebView installation is required.\n'
     'It uses the Windows C Runtime and .NET Framework 4.5+ components.\n'
     '0.2.31 and older: extract this desktop package into a new folder; automatic migration is not supported.\n'
-    'Support: plersolutions1st@gmail.com\n'
+    'Support: support@roodof.com\n'
     'First useful result: open Help in the app for the demo-to-own-records walkthrough.\n'
     'Data: %LOCALAPPDATA%\\pler by default; a chosen data folder stays separate too.\n'
     'Removing the extracted package does not remove saved Roodof history.\n'
@@ -181,7 +181,7 @@ shutil.copy2(out/'PLER.cmd', out/'Roodof.cmd')
     'Mevcut ajan kayitlari ve Claude ayarlari degistirilmez.\n'
     'Onbellek kullanici onbellek dizinindedir; otomatik silinmez.\n'
     'Bu paket Windows sisteminin C Runtime ve .NET Framework 4.5+ bilesenlerini kullanir.\n'
-    'Destek: plersolutions1st@gmail.com\n'
+    'Destek: support@roodof.com\n'
     'Ilk sonuc: demodan kendi kayitlarina gecis icin uygulamadaki Yardim bolumunu ac.\n'
     'Veri: varsayilan %LOCALAPPDATA%\\pler; sectigin veri klasoru de paketten ayri kalir.\n'
     'Paket klasorunu kaldirmak kayitli Roodof gecmisini silmez.\n', 'utf-8')
@@ -193,7 +193,7 @@ shutil.copy2(out/'PLER.cmd', out/'Roodof.cmd')
     'Electron '+desktop_version+' and Chromium notices: desktop/LICENSE and desktop/LICENSES.chromium.html.\n'
     'UI component notices: app/pler/web/THIRD-PARTY.txt; font license: app/pler/web/Manrope-OFL.txt.\n'
     'These component notices grant no new license to the Roodof application.\n'
-    'Roodof contact: plersolutions1st@gmail.com\n', 'utf-8')
+    'Roodof contact: support@roodof.com\n', 'utf-8')
 files = [p for p in out.rglob('*') if p.is_file()]
 manifest = dict(version=__version__,platform='windows-x64',private_candidate=not public_beta,channel=args.channel,signed=False,
                 runtime='CPython '+python_version,desktop='Electron '+desktop_version,files={p.relative_to(out).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
