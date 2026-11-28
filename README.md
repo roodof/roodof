@@ -99,7 +99,7 @@ The portable Windows package uses `Roodof.cmd` instead of `roodof`. Every comman
 
 ## Support and contributing
 
-Questions and bug reports: [GitHub issues](https://github.com/roodof/roodof/issues) or plersolutions1st@gmail.com. Please do not attach caches, archives or agent logs. See [CONTRIBUTING.md](CONTRIBUTING.md) and, for security reports, [SECURITY.md](SECURITY.md). Tests: `python -m pytest`.
+Questions and bug reports: [GitHub issues](https://github.com/roodof/roodof/issues) or support@roodof.com. Please do not attach caches, archives or agent logs. See [CONTRIBUTING.md](CONTRIBUTING.md) and, for security reports, [SECURITY.md](SECURITY.md). Tests: `python -m pytest`.
 
 ## License
 
