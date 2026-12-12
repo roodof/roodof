@@ -10,7 +10,7 @@ from unittest.mock import patch
 from pler.dashboard import UsageDashboard
 from pler.usage import Rescan, archive, claude_code, codex, scan
 from pler.usage.records import total
-from test_logs import USAGE, claude_reply, write_jsonl
+from test_logs import USAGE, claude_reply, codex_rows, write_jsonl
 
 
 class RescanTests(unittest.TestCase):
@@ -46,6 +46,119 @@ class RescanTests(unittest.TestCase):
         self.assertEqual({key: value for key, value in fresh.items() if key != 'observed_at'},
                          {key: value for key, value in details.items() if key != 'observed_at'})
         self.assertEqual(again, scan()[0])  # the same as a full read
+
+    def test_startup_preview_is_private_and_replaced_after_offline_append(self):
+        first = UsageDashboard()
+        self.addCleanup(first.close)
+        first._scan()
+        self.assertEqual(first.state, 'ready', first.failure_code)
+        first.close()
+        with self.log.open('a', encoding='utf-8') as stream:
+            stream.write(json.dumps(claude_reply('s1', 'm2', 'r2', USAGE, [], '2026-10-20T10:05:00Z')) + '\n')
+        reopened = UsageDashboard()
+        self.addCleanup(reopened.close)
+        initial = reopened.view(days=0)
+        self.assertFalse(initial['has_snapshot'])
+        self.assertFalse(initial['sessions'])
+        preview = initial['startup_preview']
+        self.assertEqual(set(preview), {'at', 'tokens', 'sessions'})
+        self.assertEqual(preview['tokens'], sum(USAGE.values()))
+        self.assertNotIn('shop', (self.cache / archive.PREVIEW).read_text())
+        reopened._scan()
+        ready = reopened.view(days=0)
+        self.assertNotIn('startup_preview', ready)
+        self.assertEqual(ready['totals']['total_tokens'], 2 * preview['tokens'])
+        self.assertEqual(archive.startup_preview()['tokens'], 2 * preview['tokens'])
+        self.assertTrue(archive.clear_archive()['ok'])
+        self.assertIsNone(archive.startup_preview())
+        self.assertFalse((self.cache / archive.PREVIEW).exists())
+
+    def test_startup_preview_rejects_modified_summary_or_disabled_history(self):
+        _, details = self.memo()
+        import time
+        generation = details['archive']['scan_generation']
+        archive.save_startup_preview(generation, int(time.time()), 1, 200)
+        path = self.cache / archive.PREVIEW
+        saved = json.loads(path.read_text())
+        saved['summary']['tokens'] = 300
+        path.write_text(json.dumps(saved))
+        self.assertIsNone(archive.startup_preview())
+        self.assertTrue(archive.set_retention(False)['ok'])
+        archive.save_startup_preview(generation, int(time.time()), 1, 500)
+        self.assertFalse(path.exists())
+
+    def test_fast_check_skips_idle_and_detects_append_and_new_sibling(self):
+        board = UsageDashboard(reader=self.memo)
+        self.addCleanup(board.close)
+        self.memo()
+        board.state = 'ready'
+        with patch.object(board, 'refresh', return_value={'started': True}) as refresh:
+            self.assertFalse(board.refresh_if_changed()['started'])
+            refresh.assert_not_called()
+            with self.log.open('a', encoding='utf-8') as stream:
+                stream.write(json.dumps(claude_reply('s1', 'm2', 'r2', USAGE, [], '2026-10-20T10:05:00Z')) + '\n')
+            self.assertTrue(board.refresh_if_changed()['started'])
+            self.memo()
+            self.assertFalse(self.memo.recent_changes())
+            sibling = self.log.with_name('s2.jsonl')
+            write_jsonl(sibling, [claude_reply('s2', 'm3', 'r3', USAGE, [], '2026-10-20T11:00:00Z')])
+            self.assertTrue(self.memo.recent_changes())
+            board.state = 'scanning'
+            self.assertFalse(board.refresh_if_changed()['started'])
+            refresh.assert_called_once()
+
+    def test_fast_check_tracks_first_codex_log_new_day_and_new_claude_project(self):
+        self.codex.rmdir()
+        self.memo()
+        self.assertFalse(self.memo.recent_changes())
+        month = self.codex / '2026' / '10'
+        for day in range(1,21):
+            (month / f'{day:02d}').mkdir(parents=True)
+        write_jsonl(month / '21' / 'rollout-first.jsonl', codex_rows())
+        os.utime(month,(1000000000,1000000000))  # month itself is outside the 16 newest folders
+        self.assertTrue(self.memo.recent_changes())
+        self.memo()
+        self.assertFalse(self.memo.recent_changes())
+        # A fresh date is a sibling of the old session's parent.
+        (month / '22').mkdir()
+        self.assertTrue(self.memo.recent_changes())
+        self.assertFalse(self.read()[2])  # an empty folder alone needs no new merge
+        self.assertFalse(self.memo.recent_changes())
+        write_jsonl(month / '22' / 'rollout-second.jsonl', codex_rows('c2'))
+        self.assertTrue(self.memo.recent_changes())
+        self.memo()
+        self.assertFalse(self.memo.recent_changes())
+        write_jsonl(self.claude / 'new-project' / 's3.jsonl',
+                    [claude_reply('s3', 'm3', 'r3', USAGE, [], '2026-10-22T11:00:00Z')])
+        self.assertTrue(self.memo.recent_changes())
+
+    def test_new_log_during_read_is_picked_up_once_on_next_check(self):
+        original = claude_code.read
+        def delayed(*args, **kwargs):
+            write_jsonl(self.log.with_name('s2.jsonl'),
+                        [claude_reply('s2', 'm2', 'r2', USAGE, [], '2026-10-20T11:00:00Z')])
+            return original(*args, **kwargs)
+        with patch.object(claude_code, 'read', delayed):
+            self.assertEqual(len(self.memo()[0]), 1)
+        self.assertTrue(self.memo.recent_changes())
+        sessions, _ = self.memo()
+        self.assertEqual(sum(total(s.tokens) for s in sessions), 2 * sum(USAGE.values()))
+        self.assertFalse(self.memo.recent_changes())
+
+    def test_restart_counts_offline_codex_append_and_duplicate_response_only_once(self):
+        path = self.codex / 'rollout-c1.jsonl'
+        rows = codex_rows()
+        write_jsonl(path, rows[:5])
+        before, _ = self.memo()
+        self.assertEqual(sum(total(s.tokens) for s in before), sum(USAGE.values()) + 1060)
+        with path.open('a', encoding='utf-8') as stream:
+            for row in rows[5:]:
+                stream.write(json.dumps(row) + '\n')
+        reopened = Rescan()
+        sessions, _ = reopened()
+        self.assertEqual(sum(total(s.tokens) for s in sessions), sum(USAGE.values()) + 2100)
+        self.assertFalse(reopened.recent_changes())
+        self.assertIs(reopened()[0], sessions)
 
     def test_every_input_change_merges_again(self):
         def grow():

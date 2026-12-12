@@ -211,11 +211,18 @@ class Handler(BaseHTTPRequestHandler):
                 result=self.server.recovery.state()
                 result.update(desktop=self.server.desktop_switch,demo=bool(self.server.dashboard.sources.get('demo')))
                 self._send(200,result)
-            elif request.path in ('/api/usage', '/api/usage/export','/api/usage/session','/api/usage/work/followups','/api/usage/budgets','/api/usage/sources','/api/usage/diagnostics','/api/usage/reconnections','/api/usage/day-projects'):
+            elif request.path in ('/api/usage', '/api/usage/scan-state', '/api/usage/export','/api/usage/session','/api/usage/work/followups','/api/usage/work/compare','/api/usage/budgets','/api/usage/sources','/api/usage/diagnostics','/api/usage/reconnections','/api/usage/day-projects'):
                 if not self._token():
                     self._send(401, dict(error=say(lang, 'error.read_token'), code='connection_required'))
                     return
                 query = parse_qs(request.query, keep_blank_values=True)
+                if request.path=='/api/usage/scan-state':
+                    if request.query: raise ValueError(say(lang,'error.query'))
+                    # A progress check must not rebuild or serialize the previous report.
+                    with self.server.dashboard.lock:
+                        state = self.server.dashboard.state
+                    self._send(200, dict(state=state))
+                    return
                 if request.path=='/api/usage/reconnections':
                     if (set(query)-{'kind','q','offset','lang','source'} or any(len(v)!=1 for v in query.values())
                             or query.get('lang',['en'])[0] not in LANGUAGES or query.get('kind',['sources'])[0] not in ('sources','targets','state')
@@ -237,6 +244,20 @@ class Handler(BaseHTTPRequestHandler):
                 if request.path == '/api/usage/budgets':
                     if request.query: raise ValueError(say(lang, 'error.query'))
                     self._send(200, self.server.dashboard.budget_view())
+                    return
+                if request.path=='/api/usage/work/compare':
+                    if (any(len(v)!=1 for v in query.values()) or query.get('lang',['en'])[0] not in LANGUAGES
+                            or not re.fullmatch('[a-f0-9]{24}',query.get('work',[''])[0])):
+                        raise ValueError(say(lang,'error.query'))
+                    fields=set(query)-{'lang','work'}
+                    if fields=={'record'} and re.fullmatch('[a-f0-9]{24}',query['record'][0]):
+                        params=dict(record_id=query['record'][0])
+                    elif (fields=={'at','context'} and query['context']==['similar']
+                            and re.fullmatch('[0-9]{1,10}',query['at'][0])):
+                        params=dict(at=int(query['at'][0]),similar=True)
+                    else:
+                        raise ValueError(say(lang,'error.query'))
+                    self._followup_result(self.server.dashboard.compare_work(query['work'][0],**params))
                     return
                 if request.path=='/api/usage/work/followups':
                     if (set(query)-{'work','lang'} or any(len(v)!=1 for v in query.values())
@@ -365,14 +386,17 @@ class Handler(BaseHTTPRequestHandler):
                    and re.fullmatch('[a-f0-9]{24}',body['id']) is not None and body['verdict'] in ('useful','wasted',None)
                    if route=='/api/usage/verdict' else
                    isinstance(body,dict) and set(body)=={'plan'} and body['plan'] in ('pro','max','ultra','api',None)
-                   if route=='/api/usage/plan' else body=={})
+                   if route=='/api/usage/plan' else
+                   isinstance(body,dict) and set(body)=={'if_changed'} and body['if_changed'] is True
+                   if route=='/api/usage/refresh' and body!={} else body=={})
             if not valid:
                 raise ValueError(say(self._lang(), 'error.fields'))
         except ValueError as error:
             self._send(400, dict(error=str(error)))
             return
         if route == '/api/usage/refresh':
-            self._send(202, self.server.dashboard.refresh())
+            result = self.server.dashboard.refresh_if_changed() if body else self.server.dashboard.refresh()
+            self._send(202 if result.get('started') or not body else 200, result)
         elif route == '/api/usage/archive/clear':
             result = self.server.dashboard.clear_archive()
             if result.get('ok'):

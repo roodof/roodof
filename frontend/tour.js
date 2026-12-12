@@ -12,8 +12,8 @@ export function mountTour({ tr, show }) {
   const words = tr ? {
     next: 'İleri', prev: 'Geri', done: 'Başla', progress: '{{current}} / {{total}}',
     steps: [
-      ['.ws-nav', 'Beş bölüm', 'Oturumlar, İşlerim, Kullanım, Hesap kotaları ve Ayarlar. Hesap kotaları sağlayıcının sınırlarıdır; kendi oturum uyarılarını Ayarlar’da yönetirsin.'],
-      ['.wb-filterbar', 'Ajan ve dönem', 'Claude Code, Codex ya da ikisi; 7, 30, 90 gün veya tümü. Seçim bütün sayfalara uygulanır.'],
+      ['.ws-nav', 'Çalışma alanın', 'Oturumları incele, işlerini düzenle ve değişikliklerin öncesiyle sonrasını karşılaştır.'],
+      ['.wb-filterbar', 'Araç ve dönem', 'Oturumları araca ve döneme göre filtrele. Karşılaştırma seçtiğin işe bağladığın tüm oturumları kullanır.'],
       ['#sessions-grid', 'Bir oturum aç', 'Satıra tıkla: ayrıntılar sağda açılır. ↑ ↓ ile oturumlar arasında gezinebilirsin.'],
       ['[data-route=work]', 'İşine ad ver', 'İşlerim\'de bir iş oluştur ve oturumları bağla; o işin toplam kullanımını gör.'],
       ['.ws-find', 'Her yere Ctrl K', 'Bölümler arasında klavyeyle geç. Bu turu Ayarlar bölümünden yeniden açabilirsin.']
@@ -21,8 +21,8 @@ export function mountTour({ tr, show }) {
   } : {
     next: 'Next', prev: 'Back', done: 'Start', progress: '{{current}} / {{total}}',
     steps: [
-      ['.ws-nav', 'Five sections', 'Sessions, My work, Usage, Account limits and Settings. Account limits come from your provider; manage your own session alerts in Settings.'],
-      ['.wb-filterbar', 'Agent and period', 'Claude Code, Codex or both; 7, 30, 90 days or all time. The choice applies to every page.'],
+      ['.ws-nav', 'Your workspace', 'Explore sessions, organize your work and compare token usage before and after a change.'],
+      ['.wb-filterbar', 'Agent and period', 'Filter sessions by agent and date. Comparisons use all sessions linked to the work you choose.'],
       ['#sessions-grid', 'Open a session', 'Click a row: its details open on the right. Move between sessions with ↑ ↓.'],
       ['[data-route=work]', 'Name your work', 'Create a work item in My work and link sessions to it to see its total usage.'],
       ['.ws-find', 'Ctrl K anywhere', 'Jump between sections from the keyboard. You can open this tour again from Settings.']

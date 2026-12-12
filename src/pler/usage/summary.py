@@ -39,6 +39,26 @@ def _local_day(moment):
     return moment.astimezone().date().isoformat() if moment else 'unknown'
 
 
+def quota_summary(sessions):
+    """Keep the last sample per window, with the original last-on-ties rule."""
+    latest = {}
+    plan = plan_at = None
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    for session in sessions:
+        for sample in session.quota:
+            window = sample[1]
+            if window not in latest or sample[0] >= latest[window][0]:
+                latest[window] = sample
+        if session.quota_plan:
+            at = session.ended or session.started or epoch
+            if plan_at is None or at >= plan_at:
+                plan_at, plan = at, session.quota_plan
+    readings = [dict(at=sample[0].isoformat(), window_minutes=window, used_percent=sample[2])
+                for window, sample in latest.items()]
+    return dict(plan=plan, latest=sorted(readings, key=lambda w: w['window_minutes'] or 0),
+                agent='codex' if latest else None)
+
+
 def summarize(sessions, since=None, top=5):
     rows = [s for s in sessions if since is None or (s.ended is not None and s.ended >= since)]
     agents, projects, days = defaultdict(_bucket), defaultdict(_bucket), defaultdict(_bucket)
@@ -50,13 +70,7 @@ def summarize(sessions, since=None, top=5):
         for model, tokens in session.model_tokens.items():
             models[(session.agent, model)]['total_tokens'] += tokens
             models[(session.agent, model)]['calls'] += session.models.get(model, 0)
-    samples = sorted((sample for s in rows for sample in s.quota), key=lambda sample: sample[0])
-    latest = {}
-    for sample in samples:
-        latest[sample[1]] = dict(at=sample[0].isoformat(), window_minutes=sample[1], used_percent=sample[2])
-    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
-    plans = [s.quota_plan for s in sorted(rows, key=lambda s: s.ended or s.started or epoch) if s.quota_plan]
-    largest = sorted(rows, key=lambda s: total(s.tokens), reverse=True)[:top]
+    largest = sorted(rows, key=lambda s: total(s.tokens), reverse=True)[:top] if top else []
     starts = [s.started for s in rows if s.started]
     ends = [s.ended for s in rows if s.ended]
     return dict(
@@ -73,8 +87,7 @@ def summarize(sessions, since=None, top=5):
         largest_sessions=[dict(agent=s.agent, project=s.project, started=s.started.isoformat() if s.started else None,
                                total_tokens=total(s.tokens), calls=s.calls, prompts=s.prompts,
                                quota_burn_percent=quota_burn(s) or None) for s in largest],
-        quota=dict(plan=plans[-1] if plans else None, latest=sorted(latest.values(), key=lambda w: w['window_minutes'] or 0),
-                   agent='codex' if latest else None),
+        quota=quota_summary(rows),
         claude_limit_events=_events(rows),
         reported_cost_usd=_reported_cost(rows),
         model_calls=0,

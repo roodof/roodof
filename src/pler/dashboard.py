@@ -37,7 +37,7 @@ from .usage import plans as plan_rules
 from .usage import followups as followup_rules
 from .usage.checks import summary as check_summary
 from .usage.insights import tests as test_insight
-from .usage.summary import summarize, quota_burn
+from .usage.summary import summarize, quota_burn, quota_summary
 from .reporting import PARSER_VERSION,provenance,quality,affected,coverage_guidance
 
 PERIODS = (0, 7, 30, 90)
@@ -59,7 +59,7 @@ def _iso(value):
     return value.isoformat() if value else None
 
 
-def _notes(session, lang):
+def _notes(session, lang, trust):
     notes = []
     if getattr(session, '_pler_identity_state', None) in ('unverified', 'conflict'):
         notes.append(say(lang, 'identity.unverified'))
@@ -67,7 +67,7 @@ def _notes(session, lang):
         notes.append(say(lang, 'note.older_codex'))
     if any(n.startswith('codex-auto-review') for n in session.notes):
         notes.append(say(lang, 'note.routing_alias'))
-    notes.extend(item['detail'] for item in quality([session],{},lang)['issues'])
+    notes.extend(item['detail'] for item in trust['issues'])
     return notes
 
 
@@ -166,11 +166,14 @@ def session_view(session, lang='en', git=None, project_names=None, verdicts=None
     # Initially source-sensitive; a verified physical move retains the original code.
     # Provider IDs alone never reassign the user's annotations.
     code = session_code(session)
+    trust = quality([session], {}, lang)
+    tokens = total(session.tokens)
+    project = (project_names or {}).get(session.project) or _project(session.project, lang)
     return dict(id=code, agent=session.agent, verdict=(verdicts or {}).get(code),
                 title=(titles or {}).get(code),
                 title_info=diagnostics.title_info((title_status or {}).get(code), (titles or {}).get(code), lang),
                 identity_state=getattr(session, '_pler_identity_state', 'original'),
-                project_id=_id('project', session.project), project=(project_names or {}).get(session.project,_project(session.project, lang)),
+                project_id=_id('project', session.project), project=project,
                 started=_iso(session.started), ended=_iso(session.ended),
                 span_seconds=span if span is not None and span >= 0 else None,
                 active_ms=active if type(active) is int and active >= 0 else None,
@@ -185,17 +188,17 @@ def session_view(session, lang='en', git=None, project_names=None, verdicts=None
                              else say(lang,'archive.source_deleted' if getattr(session,'source_deleted',False)
                                       else 'archive.source_unverified')
                              if getattr(session,'source_state','live')=='archive' else ''),
-                quality=quality([session],{},lang),
-                tokens=dict(session.tokens), total_tokens=total(session.tokens),
+                quality=trust,
+                tokens=dict(session.tokens), total_tokens=tokens,
                 cache_read_share=session.tokens['cache_read'] / inputs if inputs else None,
                 api_usd=round(session.api_usd, 2),
-                api_priced_share=session.api_priced_tokens / total(session.tokens) if total(session.tokens) else None,
+                api_priced_share=session.api_priced_tokens / tokens if tokens else None,
                 models=[dict(model=m, calls=session.models.get(m, 0), total_tokens=t)
                         for m, t in sorted(session.model_tokens.items(), key=lambda row: row[1], reverse=True)],
                 tool_calls=sum(session.tools.values()), edited_files=len(session.files_edited),
                 checks={kind: {key: row[key] for key in ('runs', 'passed', 'failed', 'last')} for kind, row in session.checks.items()},
                 quota_burn=[dict(window_minutes=w, percentage_points=used) for w, used in quota_burn(session).items()],
-                notes=_notes(session, lang), git_activity=session_activity(git, session.started, session.ended))
+                notes=_notes(session, lang, trust), git_activity=session_activity(git, session.started, session.ended))
 
 
 def _usage_scope(sessions, days, agent, project, lang):
@@ -213,20 +216,21 @@ def project_view(sessions, sources, days=30, agent='all', project='all', now=Non
     lang = lang if lang in LANGUAGES else 'en'
     scoped = _usage_scope(sessions, days, agent, project, lang)
     now = now or datetime.now(timezone.utc)
-    project_names=labels([s.project for s in sessions],lang=lang)
+    project_names=labels((s.project for s in sessions),lang=lang)
     since = now - timedelta(days=days) if days else None
     rows = [s for s in scoped if since is None or (s.ended is not None and s.ended >= since)]
     # The common summary sorts timestamps; preserve unknown dates in the public
     # session row rather than replacing them with an invented date in the UI.
     epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
-    safe = [replace(s, started=s.started or s.ended or epoch, ended=s.ended or s.started or epoch) for s in rows]
+    safe = [s if s.started and s.ended else
+            replace(s, started=s.started or s.ended or epoch, ended=s.ended or s.started or epoch) for s in rows]
     summary = summarize(safe, top=0)
     projects = []
     for p in summary['projects']:
         raw = p['project']
         value = {k: v for k, v in p.items() if k != 'project'}
         original=None if raw=='unknown' else raw
-        projects.append(dict(value, id=_id('project',original), name=project_names.get(original,_project(original,lang))))
+        projects.append(dict(value, id=_id('project',original), name=project_names.get(original) or _project(original,lang)))
     options = sorted({(_id('project', s.project),project_names[s.project]) for s in sessions}, key=lambda row: row[1].casefold())
     # The meter is account-wide, so every session counts here, plus the Claude Code status line samples.
     windows = quota_outlook(sessions, now, sources.get('claude_quota', ()),sources.get('quota_source_groups'))
@@ -237,8 +241,7 @@ def project_view(sessions, sources, days=30, agent='all', project='all', now=Non
                  readable=not sources.get('claude_plan_error'))
     # Older logs lack reset timestamps, but their last meter sample is still account-wide.
     # Do not switch to a project's older percentage when a UI filter changes.
-    account_rows = [replace(s, started=s.started or s.ended or epoch, ended=s.ended or s.started or epoch) for s in sessions]
-    account_quota = summarize(account_rows, top=0)['quota']
+    account_quota = summary['quota'] if len(rows) == len(sessions) else quota_summary(sessions)
     ambiguous={row['window_minutes'] for row in windows if row['agent']=='codex' and row['state']=='ambiguous'}
     for row in account_quota['latest']:
         mixed=(sources.get('quota_source_groups') or {}).get('codex',0)>1
@@ -269,10 +272,10 @@ def project_view(sessions, sources, days=30, agent='all', project='all', now=Non
     # Work subtotals round only after summing the original recorded price values.
     # The ordinary session row's display amount is already rounded to cents.
     recorded={session_code(session):session for session in rows}
-    work_rows=[dict(row,api_usd=recorded[row['id']].api_usd,
-                    api_priced_tokens=recorded[row['id']].api_priced_tokens) for row in public_sessions]
+    work_rows=(dict(row,api_usd=recorded[row['id']].api_usd,
+                    api_priced_tokens=recorded[row['id']].api_priced_tokens) for row in public_sessions)
     work=work_rules.project(sources.get('work_items') or {},work_rows,
-                            all_session_ids={session_code(session) for session in sessions})
+                            all_session_ids=None if len(rows)==len(sessions) else {session_code(session) for session in sessions})
     work['readable']=not sources.get('work_items_error',False)
     return dict(**provenance(archived=bool(archive_public['sessions'])),quality=trust,coverage=coverage_guidance(rows,sources),mode='local_agent_usage', new_model_calls=0, filters=dict(days=days, agent=agent, project=project),
                 period=dict(since=_iso(since), mode='active_sessions_full_totals',
@@ -358,7 +361,7 @@ class UsageDashboard:
     def _reconnect_row(self,row,lang):
         if row is None:return None
         return dict(id=session_code(row),agent=row.agent,title=(self.sources.get('session_titles') or {}).get(session_code(row)),
-                    project=labels([row.project],lang=lang).get(row.project,_project(row.project,lang)),
+                    project=labels([row.project],lang=lang)[row.project],
                     started=_iso(row.started),source_state=row.source_state,total_tokens=total(row.tokens))
 
     def reconnect_view(self,kind='sources',query='',offset=0,lang='en',source=None):
@@ -478,6 +481,19 @@ class UsageDashboard:
             return self.budget_monitor().acknowledge(identity, revision, level)
         except (OSError, ValueError, UnicodeError):
             return dict(ok=False, reason='unreadable')
+
+    def refresh_if_changed(self):
+        """An opt-in live check never replaces or cancels an active scan."""
+        with self.lock:
+            if self._closed or self.state != 'ready' or not isinstance(self.reader, Rescan):
+                return dict(started=False)
+            generation = self.generation
+        if not self.reader.recent_changes():
+            return dict(started=False)
+        with self.lock:
+            if generation != self.generation or self.state != 'ready':
+                return dict(started=False)
+            return self.refresh()
 
     def refresh(self, force=False):
         with self.lock:
@@ -682,12 +698,46 @@ class UsageDashboard:
                 entry['review_revision']=followup_rules.digest([entry['revision'],scope,observed.isoformat(),after['fingerprint'],prior['fingerprint'],PARSER_VERSION])
             records.append(entry)
         return dict(ok=True,fresh=fresh,preview=preview,preview_revision=preview_revision,items=records,
+                    minimum_sessions=followup_rules.MIN_SESSIONS,review_at=(observed+followup_rules.WINDOW).isoformat(),
                     scope_revision=scope,observed_at=observed.isoformat(),new_model_calls=0)
 
     def followup_view(self,identity,now=None):
         with self.lock:
             try: return self._followup_view(identity,now or datetime.now(timezone.utc))
             except (ValueError,TypeError,OverflowError): return dict(ok=False,reason='unavailable')
+
+    def compare_work(self,identity,*,at=None,similar=False,record_id=None):
+        """Only compare linked sessions from an already published local scan."""
+        try:
+            with self.lock:
+                self._check_archive_generation()
+                if self._closed or self.state!='ready' or self.scanned_at is None:
+                    return dict(ok=False,reason='unavailable')
+                work=self._read_work_items()
+                if work.get('work_items_error'): return dict(ok=False,reason='unreadable')
+                item=work['work_items'].get(identity)
+                if not item: return dict(ok=False,reason='missing')
+                saved=None
+                if record_id is not None:
+                    saved=next((r for r in item['followups'] if r['id']==record_id),None)
+                    if not saved or saved['status']!='reviewed': return dict(ok=False,reason='missing')
+                    if saved['parser_version']!=PARSER_VERSION: return dict(ok=False,reason='conflict')
+                    anchor=followup_rules.date(saved['baseline']['until'])
+                elif type(at) is int and similar is True:
+                    anchor=datetime.fromtimestamp(at,timezone.utc)
+                else:
+                    return dict(ok=False,reason='invalid')
+                observed=timestamp(self.sources.get('observed_at')) or timestamp(self.scanned_at)
+                if observed is None: return dict(ok=False,reason='unavailable')
+                sessions,sources,generation=self.sessions,dict(self.sources),self.generation
+            result=followup_rules.compare_at(sessions,item['sessions'],anchor,observed,sources,
+                                               similar=similar,saved=saved)
+            with self.lock:
+                if generation!=self.generation or self._closed:
+                    return dict(ok=False,reason='conflict')
+            return result
+        except (ValueError,TypeError,OverflowError,OSError):
+            return dict(ok=False,reason='invalid')
 
     def mutate_followup(self,action,identity,expected_revision,change='',observation='',trigger='other',
                         record_id=None,context='unknown',note='',now=None):
@@ -790,7 +840,10 @@ class UsageDashboard:
             # Validate the projection before publishing a replacement snapshot.
             stage = 'projection'
             checkpoint()
-            project_view(sessions, sources, days=0)
+            projection = project_view(sessions, sources, days=0)
+            totals = projection['totals']
+            complete = projection['quality'].get('tokens_complete') is True
+            del projection
             with self.lock:
                 if generation != self.generation or self._closed:
                     return
@@ -800,9 +853,18 @@ class UsageDashboard:
                 sources.update(self._read_work_items(demo=bool(sources.get('demo'))))
                 self.sessions, self.sources = sessions, sources
                 self.budget_monitor().bind(sessions, demo=bool(sources.get('demo')))
-                self.scanned_at = datetime.now(timezone.utc).isoformat()
+                completed = datetime.now(timezone.utc)
+                self.scanned_at = completed.isoformat()
                 self.state, self.error = 'ready', None
                 self.failure_code = None
+            # The UI can use the live result immediately, even during the optional save.
+            history = sources.get('archive') or {}
+            if (isinstance(self.reader, Rescan) and complete and not sources.get('demo')
+                    and not sources.get('skipped') and history.get('enabled')
+                    and not history.get('errors') and not history.get('evicted_files')):
+                from .usage.archive import save_startup_preview
+                save_startup_preview(history.get('scan_generation'), int(completed.timestamp()),
+                                     totals['sessions'], totals['total_tokens'])
         except ScanCancelled:
             raise
         except ReadLimitExceeded:
@@ -841,6 +903,12 @@ class UsageDashboard:
             value = project_view(self.sessions, self.sources, days, agent, project, lang=lang)
             value.update(state=self.state, scanned_at=self.scanned_at, error=self.error and say(value['lang'], self.error),
                          has_snapshot=self.scanned_at is not None, diagnostics=self.diagnostic_view(value['lang']))
+            if (self.scanned_at is None and self.generation <= 1 and not self._closed
+                    and self.state in ('idle', 'scanning') and isinstance(self.reader, Rescan)):
+                from .usage.archive import startup_preview
+                preview = startup_preview()
+                if preview:
+                    value['startup_preview'] = preview
             return value
 
     def day_projects(self, start, end, snapshot, days, agent, project, lang):

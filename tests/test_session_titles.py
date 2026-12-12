@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from pler.dashboard import project_view
 from pler.reporting import without_work_items, mask_projects
@@ -49,6 +50,17 @@ class TitleTests(unittest.TestCase):
         self.assertEqual(load([a])[session_code(a)], 'Old summary')
         (source.parent / 'sessions-index.json').unlink()
         self.assertEqual(load([a]), {})
+
+    def test_small_complete_transcript_uses_the_title_budget_once(self):
+        source = self.root / 'claude/projects/demo/one.jsonl'
+        a = Session('claude-code', 'one', str(source))
+        self.write(source, [dict(type='custom-title', sessionId='one', customTitle='First'),
+                            dict(type='custom-title', sessionId='one', customTitle='Last')])
+        with patch('pler.usage.session_titles.MAX_TOTAL',source.stat().st_size):
+            from pler.usage.session_titles import inspect
+            titles, statuses = inspect([a])
+        self.assertEqual(titles[session_code(a)], 'Last')
+        self.assertEqual(statuses[session_code(a)]['reason'], 'provided')
 
     def test_long_claude_transcript_head_and_tail_and_broken_rows(self):
         source = self.root / 'claude/projects/demo/one.jsonl'

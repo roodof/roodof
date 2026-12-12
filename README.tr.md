@@ -13,6 +13,7 @@ Claude Code ve Codex'in ne kullandığını, bilgisayarındaki kendi kayıtları
 
 **Neler gösterir**
 
+- **İş akışındaki değişikliği karşılaştır.** Bir aracı veya talimatı değiştirdiğin tarihi seç. Önceki ve sonraki yedi günde yanıt ve oturum başına token kullanımını aynı proje, ajan ve model için karşılaştır. Benzer görevleri seç. Tek başına fark, nedenini göstermez.
 - Claude Code ve Codex için günlük token kullanımı, yan yana
 - **Güne göre projeler:** bir gün seç, en çok token kullanan repoyu gör
 - Proje ve modele göre token; 5 saatlik ve haftalık kotanın gidişi
@@ -26,7 +27,7 @@ Claude Code ve Codex'in ne kullandığını, bilgisayarındaki kendi kayıtları
 
 ## Windows'ta başlarken
 
-1. **[Roodof-Setup-0.9.31.exe](https://roodof.com/downloads/Roodof-Setup-0.9.31.exe)** dosyasını indir. Yalnız senin kullanıcı hesabına kurulur: yönetici izni ve ayrı Python kurulumu gerekmez.
+1. **[Roodof-Setup-0.9.32.exe](https://roodof.com/downloads/Roodof-Setup-0.9.32.exe)** dosyasını indir. Yalnız senin kullanıcı hesabına kurulur: yönetici izni ve ayrı Python kurulumu gerekmez.
 2. Kurulum dosyası henüz kod imzalı değil, bu yüzden Windows SmartScreen uyarı gösterebilir. İndirmeye güveniyorsan **Ek bilgi → Yine de çalıştır** seç. Dosya boyutları ve SHA-256 değerleri [roodof.com](https://roodof.com/tr/) sayfasında.
 3. Roodof'u Başlat'tan veya masaüstü kısayolundan aç ve **Oturumlarını gör** seç. Bir şey görünmezse filtreleri genişlet ya da **Kayıt klasörü ekle** ile başka bir klasör seç (örneğin çalışan bir WSL dağıtımı).
 

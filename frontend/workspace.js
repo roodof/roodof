@@ -14,6 +14,8 @@ import {enterPage,installFeedback} from './feedback.js';
 import {mountUsageTime} from './usage-time.js';
 import {mountQuota} from './quota-view.jsx';
 import {mountWork} from './work-view.jsx';
+import {mountComparisons} from './comparisons.js';
+import {GitCompareArrows} from 'lucide';
 import {mountTour} from './tour.js';
 import {mountSelectMenus} from './select-menu.jsx';
 import {mountReadingLayers} from './reading-layers.js';
@@ -26,6 +28,7 @@ import { createElement, LayoutDashboard, ListFilter, Layers, Gauge, Settings2, S
 use([BarChart, GridComponent, TooltipComponent, AriaComponent, CanvasRenderer]);
 const tr = document.documentElement.lang === 'tr';
 const words = tr ? {
+  compare:'Karşılaştır',compareIntro:'Bir değişiklikten önceki ve sonraki 7 günde yanıt başına kaç token kullandığını gör.',
   overview:'Kullanım',sessions:'Oturumlar',work:'İşlerim',quota:t('account_limits'),settings:'Ayarlar',review:'Kayıt incelemesi',reviewIntro:'Kapsam, gözlemler ve hesaplama yöntemleri.',
   warning:t('account_limit_warning'),workspace:'Çalışma alanı',find:'Bir bölüme git…',local:'Verilerin bu bilgisayarda',localNote:'Yerel kayıtlar · Model çağrısı yok',
   overviewIntro:'Kullanımını anla. Bir sonraki işine odaklan.',sessionsIntro:'Oturumunu bul. Kullanımını gör, uyarını kur.',
@@ -34,6 +37,7 @@ const words = tr ? {
   chartEmpty:'Projelerin burada görünecek',chartEmptyNote:'Kayıtlar okunduğunda seçili projelerin dağılımını görebilirsin.',
   export:'Dışa aktarma seçenekleri',allSessions:'Oturumları incele',chartLabel:'Projelere göre kaydedilmiş toplam tokenlar',noMatch:'Bölüm bulunamadı',close:'Kapat'
 } : {
+  compare:'Compare',compareIntro:'See how many tokens each response used in the 7 days before and after a change.',
   overview:'Usage',sessions:'Sessions',work:'My work',quota:t('account_limits'),settings:'Settings',review:'Record review',reviewIntro:'Coverage, observations and calculation methods.',
   warning:t('account_limit_warning'),workspace:'Workspace',find:'Jump to a section…',local:'Your data stays here',localNote:'Local records · No model calls',
   overviewIntro:'Understand your usage. Focus on your next piece of work.',sessionsIntro:'Find a session. See its usage and set an alert.',
@@ -47,7 +51,7 @@ const ui=window.plerUI;
 function el(tag, cls, text) { const item=document.createElement(tag); if(cls)item.className=cls; if(text)item.textContent=text; return item; }
 function icon(node) { const svg=createElement(node,{width:19,height:19,'stroke-width':1.65,'aria-hidden':'true'}); return svg; }
 const pages = {};
-const routes=[['sessions',ListFilter],['work',Layers],['overview',LayoutDashboard],['quota',Gauge],['review',ShieldCheck],['settings',Settings2]];
+const routes=[['sessions',ListFilter],['work',Layers],['compare',GitCompareArrows],['overview',LayoutDashboard],['quota',Gauge],['review',ShieldCheck],['settings',Settings2]];
 const sidebar=el('aside','ws-sidebar');
 const brand=el('a','ws-brand','Roodof');brand.href=location.pathname+location.search;brand.prepend(el('span','ws-symbol','∥')); sidebar.append(brand);
 // Home stays inside the mounted workspace: no document reload, lost language or drafts.
@@ -109,7 +113,7 @@ function syncSettingsSurface(){
   const data=ui.get().data;
   const hidden=current!=='settings'&&!data?.has_snapshot;
   if(content.hidden!==hidden)content.hidden=hidden;
-  const emptyHidden=current==='settings'||!data?.has_snapshot||Boolean(data?.totals?.sessions);
+  const emptyHidden=current==='settings'||current==='compare'||!data?.has_snapshot||Boolean(data?.totals?.sessions);
   if($('usage-empty').hidden!==emptyHidden)$('usage-empty').hidden=emptyHidden;
 }
 function redraw() {
@@ -224,6 +228,7 @@ $('usage-work-no-members').after(addSessions);
 const workMembers=el('section','wb-work-sessions');workMembers.append(el('h3','',tr?'Bağlı oturumlar':'Linked sessions'),$('usage-work-counts'),$('usage-work-usage'),$('usage-work-quality'),$('usage-work-members'),$('usage-work-more'),$('usage-work-no-members'),addSessions);
 $('usage-work-rename-form').after(workMembers);
 workView=mountWork({tr});
+mountComparisons({tr,page:pages.compare,ui,show,workView});
 tour=mountTour({tr,show});
 redraw();
 // A compact, actionable badge keeps quota warnings discoverable in other sections.
