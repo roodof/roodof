@@ -294,6 +294,8 @@ const I18N=/*I18N*/{
 "status_unreadable": " · {files} not fully read; totals may be incomplete",
 "unknown_calls": " {sessions} have no complete per-call split; call counts cover known records only.",
 "stat_total": "Total tokens",
+"startup_history": "Previous scan · {at} · All projects, all time",
+"startup_check": "Checking for new records…",
 "stat_total_note": "{share} of it is context read again from the cache",
 "stat_fresh": "Tokens outside the cache",
 "stat_fresh_note": "New input, cache writes and output",
@@ -314,8 +316,8 @@ const I18N=/*I18N*/{
 "quota_alert_full": "{agent}: the {window} limit is reached. It resets {reset}.",
 "quota_alert_soon": "{agent}: at this pace the {window} limit fills around {full}, in {left}. It resets {reset}.",
 "quota_alert_title": "Roodof account limit warning",
-"live_watch": "Watch account limits",
-"live_watch_help": "While this page is open, Roodof reads the logs again every 5 minutes and warns when a limit will fill within an hour (a weekly limit: within a day). Each read uses some processor time; this window remembers the choice while it stays open.",
+"live_watch": "Watch usage and account limits",
+"live_watch_help": "Roodof checks recent local logs for changes every 3 seconds and scans all sources every 5 minutes. Checks pause while you edit. Warnings cover limits expected within an hour or weekly limits within a day.",
 "live_notify_on": "Turn on desktop notifications",
 "live_notify_off": "Turn off desktop notifications",
 "live_notify_active": "Desktop notifications are on for new warnings.",
@@ -541,8 +543,47 @@ const I18N=/*I18N*/{
 "export_preparing": "Preparing summary…",
 "export_started": "Summary prepared. Check your saved downloads; if it did not start,",
 "table_scroll_help": "Scroll sideways for more columns. With a keyboard, focus the table area and use the left and right arrows.",
-"follow_title": "Changes to try · weekly follow-up",
-"follow_scope": "Record a change to this work, then review two seven-day windows. Uses dated responses in all linked sessions, independently of the main filters. No new model calls.",
+"follow_title": "Track a new change or review saved comparisons",
+"follow_scope": "Describe one change in your own words. Save the last 7 days as a baseline, then link similar sessions over the next 7 days. Only dated responses in this work count, regardless of the main filters.",
+"compare_title": "Compare a past change",
+"compare_scope": "Use at least 3 sessions per period for each project, agent and model combination. This comparison stays on your computer and is not saved.",
+"compare_name": "What changed? (optional)",
+"compare_when": "When did it change? (local time)",
+"compare_similar": "I compared similar tasks under similar conditions.",
+"compare_submit": "Compare usage",
+"compare_wait": "Comparing linked sessions…",
+"compare_invalid": "Choose a valid local date and time and confirm that the tasks were comparable.",
+"compare_early": "The last scan must cover 7 full days after the change. Check the date or refresh your logs.",
+"compare_failed": "Could not compare these records. Refresh the logs and try again.",
+"compare_conflict": "The original records could not be reproduced. Your saved comparison is unchanged.",
+"compare_parts": "Show session usage and token breakdown",
+"compare_before": "Before",
+"compare_after": "After",
+"compare_rate": "Tokens per response",
+"compare_lower": "{percent} fewer tokens per response",
+"compare_higher": "{percent} more tokens per response",
+"compare_session": "Tokens per session",
+"compare_session_up": "Fewer tokens per response, more per session",
+"compare_session_down": "More tokens per response, fewer per session",
+"compare_turns": "Median responses per session went from {before} to {after}.",
+"compare_turns_same": "The median response count per session stayed at {before}.",
+"compare_check_scope": "Check for extra revisions or a change in task size before drawing a conclusion.",
+"compare_check_quality": "Check whether the work still met the same quality requirements.",
+"compare_check_outcome": "Check whether the extra tokens helped you complete more of the task.",
+"compare_volume": "{tokens} tokens in total",
+"compare_same": "No change at the displayed precision",
+"compare_new_part": "From zero",
+"compare_no_part": "Zero in both periods",
+"compare_method": "The bars show medians across sessions. Per-session totals include only responses in that period. The breakdown uses averages per response in each session. Each pair has its own scale. Medians do not add up. Output includes reasoning.",
+"compare_count": "{n} sessions · {responses} responses",
+"compare_project": "{agent} · Project #{project} · {model}",
+"compare_hint": "Describe one change so you can recognize it later.",
+"compare_empty": "Link sessions from the past 7 days to establish a baseline. No eligible responses yet.",
+"compare_group": "{agent} · Project {project} · {model} — {n} sessions · {rate} tokens per response (median of session averages)",
+"compare_need": "Additional sessions needed in this group before starting a numeric comparison — {n}",
+"compare_zero": "A zero baseline cannot support a percentage change.",
+"compare_limited": "You can save a note, but this baseline cannot support a percentage comparison.",
+"compare_ready": "Baseline ready. Link new sessions for similar tasks using the same project, agent and model. Review from {at}.",
 "follow_reload": "Reload follow-ups",
 "follow_reload_hint": "Open or reload this section to read saved follow-ups.",
 "follow_loading": "Reading saved follow-ups…",
@@ -894,6 +935,8 @@ const I18N=/*I18N*/{
 "status_unreadable": " · {files} tam okunamadı; toplamlar eksik olabilir",
 "unknown_calls": " {sessions} için çağrı ayrımı tam değil; çağrı sayısı yalnız bilinen kayıtlardır.",
 "stat_total": "Toplam token",
+"startup_history": "Önceki tarama · {at} · Tüm projeler, tüm zamanlar",
+"startup_check": "Yeni kayıtlar kontrol ediliyor…",
 "stat_total_note": "{share} kadarı önbellekten yeniden okunan bağlam",
 "stat_fresh": "Önbellek dışı token",
 "stat_fresh_note": "Yeni girdi, önbelleğe yazılan ve çıktı",
@@ -914,8 +957,8 @@ const I18N=/*I18N*/{
 "quota_alert_full": "{agent}: {window} sınır doldu. Sıfırlanma: {reset}.",
 "quota_alert_soon": "{agent}: bu hızla {window} sınır {full} civarında, {left} sonra dolar. Sıfırlanma: {reset}.",
 "quota_alert_title": "Roodof hesap kotası uyarısı",
-"live_watch": "Hesap kotalarını izle",
-"live_watch_help": "Bu sayfa açıkken Roodof kayıtları 5 dakikada bir yeniden okur ve bir sınır bir saat içinde (haftalık sınırda bir gün içinde) dolacaksa uyarır. Her okuma biraz işlemci zamanı kullanır; seçim pencere açıkken hatırlanır.",
+"live_watch": "Kullanımı ve hesap kotalarını izle",
+"live_watch_help": "Roodof son yerel kayıtlardaki değişiklikleri 3 saniyede bir kontrol eder, 5 dakikada bir tüm kaynakları tarar. Düzenleme sırasında kontroller duraklar. Bir saat içinde dolması beklenen kotalar için uyarı verir. Haftalık kotada bu süre bir gündür.",
 "live_notify_on": "Masaüstü bildirimlerini aç",
 "live_notify_off": "Masaüstü bildirimlerini kapat",
 "live_notify_active": "Yeni uyarılar için masaüstü bildirimleri açık.",
@@ -1090,8 +1133,47 @@ const I18N=/*I18N*/{
 "export_preparing": "Özet hazırlanıyor…",
 "export_started": "Özet hazır. İndirilen dosyaları kontrol edin; başlamadıysa",
 "table_scroll_help": "Diğer sütunlar için yana kaydırın. Klavyede tablo alanına gelip sol ve sağ oklarını kullanın.",
-"follow_title": "Dene ve takip et · haftalık inceleme",
-"follow_scope": "Bu iş için bir değişiklik kaydet, sonra iki yedi günlük dönemi incele. Ana filtrelerden bağımsız olarak tüm bağlı oturumların tarihli yanıtlarını kullanır. Yeni model çağrısı yapmaz.",
+"follow_title": "Yeni bir değişikliği izle veya kayıtlı karşılaştırmaları incele",
+"follow_scope": "Tek bir değişikliği kendi sözlerinle tanımla. Son 7 günü başlangıç olarak kaydet, ardından 7 gün boyunca benzer oturumları bağla. Ana filtrelerden bağımsız olarak bu işe bağlı tarihli yanıtlar kullanılır.",
+"compare_title": "Geçmiş bir değişikliği karşılaştır",
+"compare_scope": "Aynı proje, araç ve model için her dönemde en az 3 oturum gerekir. Bu karşılaştırma bilgisayarında yapılır ve kaydedilmez.",
+"compare_name": "Ne değişti? (isteğe bağlı)",
+"compare_when": "Ne zaman değişti? (yerel saat)",
+"compare_similar": "İki dönemde de benzer koşullarda benzer işler yaptım.",
+"compare_submit": "Kullanımı karşılaştır",
+"compare_wait": "Bağlı oturumlar karşılaştırılıyor…",
+"compare_invalid": "Geçerli bir yerel tarih ve saat seçip işlerin benzer olduğunu doğrula.",
+"compare_early": "Son tarama, değişiklikten sonraki 7 tam günü kapsamalı. Tarihi kontrol et veya kayıtları yenile.",
+"compare_failed": "Kayıtlar karşılaştırılamadı. Kayıtları yenileyip tekrar dene.",
+"compare_conflict": "İlk ölçüm mevcut kayıtlardan doğrulanamadı. Kaydettiğin karşılaştırma korundu.",
+"compare_parts": "Oturum başına kullanımı ve token dağılımını göster",
+"compare_before": "Önce",
+"compare_after": "Sonra",
+"compare_rate": "Yanıt başına token",
+"compare_lower": "Yanıt başına {percent} daha az token",
+"compare_higher": "Yanıt başına {percent} daha fazla token",
+"compare_session": "Oturum başına token",
+"compare_session_up": "Yanıt başına tüketim düştü, oturum başına arttı",
+"compare_session_down": "Yanıt başına tüketim arttı, oturum başına düştü",
+"compare_turns": "Oturum başına medyan yanıt sayısı {before} → {after}.",
+"compare_turns_same": "İki dönemde de oturum başına medyan yanıt sayısı {before}.",
+"compare_check_scope": "İşlerin kapsamını ve kaç kez düzeltme istediğini kontrol et.",
+"compare_check_quality": "İşin sonucunun aynı kalite beklentisini karşılayıp karşılamadığını kontrol et.",
+"compare_check_outcome": "Ek tokenlarla işin daha büyük bir bölümünü tamamlayıp tamamlamadığına bak.",
+"compare_volume": "Toplam {tokens} token",
+"compare_same": "Gösterilen hassasiyette değişim yok",
+"compare_new_part": "Sıfırdan arttı",
+"compare_no_part": "İki dönemde de sıfır",
+"compare_method": "Çubuklar oturumların medyanını gösterir. Oturum toplamına yalnızca ilgili dönemdeki yanıtlar girer. Dağılım, her oturumun yanıt başına ortalamasına dayanır. Her çift kendi ölçeğini kullanır. Medyanlar toplanmaz. Akıl yürütme tokenları çıktıya dahildir.",
+"compare_count": "{n} oturum · {responses} yanıt",
+"compare_project": "{agent} · Proje #{project} · {model}",
+"compare_hint": "Daha sonra hatırlayabilmek için tek bir değişikliği tanımla.",
+"compare_empty": "Son 7 güne ait oturumları bu işe bağla. Henüz ölçüme uygun yanıt yok.",
+"compare_group": "{agent} · Proje {project} · {model} — {n} oturum · Yanıt başına {rate} token (oturum ortalamalarının medyanı)",
+"compare_need": "Sayısal karşılaştırmaya başlamadan önce bu gruba {n} oturum daha bağla.",
+"compare_zero": "Başlangıç değeri sıfır olduğu için yüzde değişimi hesaplanamaz.",
+"compare_limited": "Not kaydedebilirsin. Bu başlangıç verileriyle yüzde değişimi hesaplanamaz.",
+"compare_ready": "Başlangıç verileri yeterli. Aynı proje, araç ve modelle yaptığın benzer işlerin yeni oturumlarını bağla. İnceleme zamanı {at}.",
 "follow_reload": "Takipleri yeniden yükle",
 "follow_reload_hint": "Kayıtlı takipleri okumak için bölümü aç veya yeniden yükle.",
 "follow_loading": "Kayıtlı takipler okunuyor…",
@@ -1152,7 +1234,7 @@ const I18N=/*I18N*/{
 }
 }/*END*/;
 // Language: ?lang=, then the saved choice, then the browser; every other word comes from I18N above.
-const LANG=(()=>{const asked=new URLSearchParams(location.search).get('lang');if(asked in I18N)return asked;try{const saved=localStorage.getItem('pler-lang');if(saved in I18N)return saved;}catch(_){}return (navigator.language||'').toLowerCase().startsWith('tr')?'tr':'en';})();
+const LANG=(()=>{const asked=new URLSearchParams(location.search).get('lang');if(asked in I18N)return asked;try{const saved=localStorage.getItem('pler-lang');if(saved in I18N)return saved;}catch(_){}return 'en';})();
 const LOCALE=LANG==='tr'?'tr-TR':undefined;
 function t(key,values={}){const text=I18N[LANG][key]??I18N.en[key];return String(text).replace(/\{(\w+)\}/g,(match,name)=>name in values?values[name]:match);}
 function count(n,noun,shown){const words=I18N[LANG]['noun_'+noun]??I18N.en['noun_'+noun];return (shown??number(n))+' '+(Array.isArray(words)?words[n===1?0:1]:words);}
@@ -1202,6 +1284,7 @@ function setUsageFilters(patch){
   $('usage-quality-only').checked=next.quality;usageUI.publish('filters',next);
 }
 function publishUsage(){const loading=Boolean(usageState.reading||usageState.refreshing),changed=usageState.loading!==loading;usageState.loading=loading;usageUI.publish('restoring',Boolean(usageState.restore));usageUI.publish('data',usageState.data);usageUI.publish('loading',loading);usageUI.publish('readError',Boolean(usageState.readError));if(changed){syncExportButton();syncArchiveButton();}}
+usageUI.subscribe(['readError'],state=>{if(state.readError)renderStartupPreview({state:'error'});});
 window.plerUI=Object.freeze({get:usageUI.get,subscribe:usageUI.subscribe,
  dayProjects:(params,signal)=>api('/api/usage/day-projects?'+new URLSearchParams({...params,lang:LANG}),{signal}),
  setScreen:name=>usageUI.publish('screen',name),setFilters:setUsageFilters,
@@ -1224,6 +1307,24 @@ function usageShort(value){for(const [power,size] of [[9,1e9],[6,1e6],[3,1e3]])i
 function usageQuery(){const f=usageUI.get().filters;return new URLSearchParams({days:f.days,agent:f.agent,project:f.project,lang:LANG}).toString();}
 const scheduleUsageLoad=PlerUIState.coalesce(performUsageLoad);
 function loadUsage(){syncUsageFilters();return scheduleUsageLoad();}
+function scheduleScanPoll(data,background=false){
+  clearTimeout(usageState.timer);usageState.timer=null;
+  if(data.state!=='scanning'||usageState.stopped){usageState.pollDelay=0;return;}
+  // Ask for progress only. A filter change or a new load supersedes this poll.
+  const revision=usageState.revision;
+  const delay=Math.min(1000,(usageState.pollDelay||60)*2);
+  usageState.pollDelay=delay;
+  const timer=usageState.timer=setTimeout(async()=>{
+    let scanning=false;
+    try{scanning=(await api('/api/usage/scan-state')).state==='scanning';}
+    catch(_){/* Fall back to the main request and its normal error handling. */}
+    if(usageState.stopped||revision!==usageState.revision||timer!==usageState.timer)return;
+    if(scanning){scheduleScanPoll(data,background);return;}
+    usageState.timer=null;usageState.pollDelay=0;
+    if(background&&liveState.watch&&liveBusy()){liveState.needsLoad=true;return;}
+    await loadUsage();
+  },delay);
+}
 async function performUsageLoad(){
   if(usageState.stopped)return;
   // One owner for GET lifetime and polling; mutation POSTs are never aborted here.
@@ -1237,7 +1338,7 @@ async function performUsageLoad(){
   syncExportButton();$('usage-content').setAttribute('aria-busy','true');
   try{const data=await api('/api/usage?'+usageQuery(),{signal:controller.signal});if(revision!==usageState.revision)return;const previous=usageState.data;usageState.data=data;if(renderUsage(data)===false)usageState.data=previous;publishUsage();
     if(data.state==='idle'){await refreshUsage();return;}
-    clearTimeout(usageState.timer);if(data.state==='scanning'&&!usageState.stopped)usageState.timer=setTimeout(loadUsage,1500);
+    scheduleScanPoll(data);
   }catch(error){if(revision!==usageState.revision||error?.name==='AbortError')return;usageState.readError=true;if(error.code==='unknown_project'&&$('usage-project').value!=='all'){setUsageFilters({project:'all'});notice(t('project_gone'));loadUsage();return;}$('usage-status').textContent=error.message+(usageState.data?.has_snapshot?t('previous_kept'):'');$('usage-progress').hidden=true;$('usage-refresh').disabled=false;}
   finally{if(revision===usageState.revision){usageState.reading=false;publishUsage();$('usage-content').setAttribute('aria-busy','false');restoreActionFocus();}}
 }
@@ -1251,7 +1352,21 @@ async function refreshUsage(){
   try{await post('/api/usage/refresh',{});await loadUsage();}catch(error){if(usageState.stopped)return;usageState.readError=true;$('usage-status').textContent=error.message;$('usage-refresh').disabled=false;$('usage-progress').hidden=true;}
   finally{usageState.refreshing=false;publishUsage();restoreActionFocus();}
 }
+function renderStartupPreview(data){
+  const box=$('startup-preview'),preview=data.startup_preview;
+  if(!box)return;
+  if(!preview||data.has_snapshot||!['idle','scanning'].includes(data.state)){
+    if(!box.hidden){box.hidden=true;box.replaceChildren();}
+    return;
+  }
+  const stamp=t('startup_history',{at:usageDate(preview.at*1000)});
+  const figures=number(preview.tokens)+' '+t('stat_total')+' · '+number(preview.sessions)+' '+t('stat_sessions');
+  if(!box.hidden&&box.firstChild?.textContent===stamp&&box.children[1]?.textContent===figures)return;
+  box.replaceChildren(node('small','',stamp),node('strong','',figures),node('span','',t('startup_check')));
+  box.hidden=false;
+}
 function renderUsage(data){
+  renderStartupPreview(data);
   $('usage-refresh').disabled=data.state==='scanning';$('usage-progress').hidden=data.state!=='scanning';syncExportButton();
   renderUsageArchive(data);
   $('usage-demo').hidden=!data.demo;
@@ -1379,7 +1494,7 @@ function quotaWindowNow(window,now=Date.now()){
 // Live quota warning: from the server's forecast (forecast.py) and the clock. Warn when a window is full, or
 // fills before its reset within the lead time; optionally read the logs again on a timer and notify once.
 const QUOTA_ALERT_LEAD={300:3600e3,10080:86400e3},LIVE_EVERY=5*60e3;
-const liveState={watch:false,notify:false,notified:new Set(),timer:null};
+const liveState={watch:false,notify:false,notified:new Set(),timer:null,pending:false,nextFull:0,retryAt:0,needsLoad:false};
 function quotaAlerts(data,now=Date.now()){
   const found=[];
   for(const row of data?.outlook||[]){
@@ -1424,16 +1539,48 @@ function syncLiveControls(){
 }
 function liveBusy(){
   const active=document.activeElement;
-  return usageState.stopped||usageState.loading||usageState.workBusy||usageState.planSaving||usageState.data?.state==='scanning'
+  return usageState.stopped||usageState.loading||usageState.reading||usageState.refreshing||usageState.workBusy||usageState.planSaving||Boolean(usageState.timer)||(usageState.data?.state==='scanning'&&!usageState.readError)
     ||Boolean(document.querySelector('dialog[open]'))||(['INPUT','TEXTAREA','SELECT'].includes(active?.tagName)&&active.type!=='checkbox');
 }
 async function liveTick(){
   // A timed read never interrupts typing, an open dialog or another action; it simply waits for the next tick.
-  if(!liveState.watch||liveBusy())return;
-  try{await post('/api/usage/refresh',{});await loadUsage();}catch(_){}
+  if(!liveState.watch||liveState.pending||Date.now()<liveState.retryAt||liveBusy())return;
+  const full=Date.now()>=liveState.nextFull;
+  liveState.pending=true;
+  try{
+    // A failed report GET may follow a successful scan. Retry the read even
+    // when the files have stopped changing, without triggering another scan.
+    if(usageState.readError){
+      liveState.retryAt=Date.now()+30000;
+      await loadUsage();
+      if(!usageState.readError){liveState.retryAt=0;liveState.needsLoad=false;}
+      return;
+    }
+    if(!liveState.needsLoad){
+      const result=await post('/api/usage/refresh',full?{}:{if_changed:true});
+      if(!full&&!result.started)return;
+      liveState.nextFull=Date.now()+LIVE_EVERY;
+      if(result.state==='scanning'&&usageState.data?.has_snapshot&&liveState.watch&&!liveBusy()){
+        scheduleScanPoll(result,true);
+        return;
+      }
+      liveState.needsLoad=true;
+    }
+    if(liveState.watch&&!liveBusy()){
+      await loadUsage();
+      liveState.needsLoad=false;
+    }
+  }catch(_){
+    // Keep the last snapshot. Retry failed requests less often than normal checks.
+    liveState.retryAt=Date.now()+30000;
+  }finally{liveState.pending=false;}
 }
 function setLiveWatch(on){
-  liveState.watch=on;liveSave();clearInterval(liveState.timer);liveState.timer=on?setInterval(liveTick,LIVE_EVERY):null;syncLiveControls();
+  liveState.watch=on;liveSave();clearInterval(liveState.timer);
+  liveState.nextFull=Date.now()+LIVE_EVERY;
+  liveState.retryAt=0;
+  liveState.timer=on?setInterval(liveTick,3000):null;
+  syncLiveControls();
 }
 async function toggleQuotaNotifications(){
   if(liveState.notify){liveState.notify=false;liveSave();syncLiveControls();return;}
@@ -1905,6 +2052,120 @@ function followPercent(value){return new Intl.NumberFormat(LANG==='tr'?'tr-TR':'
 function followReading(value){return t('follow_reading',{since:followDate(value.since),until:followDate(value.until),sessions:number(value.sessions),responses:number(value.responses),tokens:number(value.tokens),excluded:number(value.excluded_sessions+value.boundary_sessions),missing:number(value.missing_sessions)});}
 function followWord(prefix,value){return t(prefix+value);}
 function followLimits(box,limits){if(!limits?.length)return;const list=node('ul','follow-limits');for(const reason of limits)list.append(node('li','',followWord('follow_limit_',reason)));box.append(list);}
+const comparisonState={work:'',key:'',request:0,busy:false};
+function clearComparison(){
+  comparisonState.request++;comparisonState.busy=false;
+  $('usage-compare-result').replaceChildren();
+  $('usage-compare-submit').disabled=workBlocked();
+}
+function syncComparison(){
+  const id=selectedWork()?.id||'',key=followKey();
+  if(comparisonState.work!==id){
+    $('usage-compare-name').value='';$('usage-compare-at').value='';
+    $('usage-compare-similar').checked=false;
+  }
+  if(comparisonState.key!==key)clearComparison();
+  comparisonState.work=id;comparisonState.key=key;
+}
+function comparisonPair(label,values){
+  const row=node('div','comparison-pair'),heading=node('div','comparison-label');
+  const {before,after}=values;
+  const delta=before===0?t(after===0?'compare_no_part':'compare_new_part'):followPercent((after/before-1)*100);
+  heading.append(node('strong','',label),node('span','',delta));row.append(heading);
+  const precision=new Intl.NumberFormat(LANG==='tr'?'tr-TR':'en-GB',{maximumFractionDigits:2});
+  for(const [key,value] of [['before',before],['after',after]]){
+    const line=node('div','comparison-line '+key),bar=node('meter','comparison-bar');
+    bar.min=0;bar.max=Math.max(before,after,1);bar.value=value;bar.setAttribute('aria-hidden','true');
+    line.append(node('span','',t('compare_'+key)),bar,node('strong','',precision.format(value)));row.append(line);
+  }
+  return row;
+}
+function comparisonChart(box,result){
+  if(result.limitations.length){
+    box.append(node('p','follow-unresolved',t('follow_no_comparison')));followLimits(box,result.limitations);return;
+  }
+  for(const row of result.cohorts){
+    const sessions=row.session_tokens,turns=row.session_responses;
+    const group=node('section',sessions?'comparison-chart with-session':'comparison-chart');
+    group.append(node('h4','',t('compare_project',{agent:usageAgents[row.agent]||row.agent,project:row.project_id.slice(0,8),model:row.model})));
+    const percent=new Intl.NumberFormat(LANG==='tr'?'tr-TR':'en-GB',{style:'percent',maximumFractionDigits:2});
+    const change=sessions?.before>0?Number(((sessions.after/sessions.before-1)*100).toFixed(2)):0;
+    let direction=row.change_percent<0?'compare_lower':row.change_percent>0?'compare_higher':'compare_same';
+    if(change*row.change_percent<0)direction=change>0?'compare_session_up':'compare_session_down';
+    group.append(node('p','comparison-headline',t(direction,{percent:percent.format(Math.abs(row.change_percent)/100)})));
+    if(sessions&&turns){
+      const precision=new Intl.NumberFormat(LANG==='tr'?'tr-TR':'en-GB',{maximumFractionDigits:1});
+      const counts=t(turns.before===turns.after?'compare_turns_same':'compare_turns',
+                     {before:precision.format(turns.before),after:precision.format(turns.after)});
+      const next=change<0&&row.change_percent<0?'compare_check_quality':
+                 change>0&&row.change_percent>0?'compare_check_outcome':'compare_check_scope';
+      group.append(node('p','comparison-context',counts+' '+t(next)));
+    }
+    group.append(comparisonPair(t('compare_rate'),row));
+    if(sessions)group.append(comparisonPair(t('compare_session'),sessions));
+    if(row.parts){
+      for(const [field,label] of [['input','token_input'],['cache_read','token_cache'],['cache_write','token_write'],['output','token_output']]){
+        group.append(comparisonPair(t(label),row.parts[field]));
+      }
+    }
+    box.append(group);
+  }
+  box.append(node('p','section-note',t('compare_method')));
+}
+function comparisonError(error){
+  return t(error.code==='early'?'compare_early':error.code==='conflict'?'compare_conflict':'compare_failed');
+}
+async function comparePastChange(){
+  if(comparisonState.busy||workBlocked()||!selectedWork())return;
+  const name=$('usage-compare-name').value.trim(),input=$('usage-compare-at').value;
+  const date=new Date(input),box=$('usage-compare-result');
+  // datetime-local supplies wall time. Reject normalized values in a DST gap.
+  if(!Number.isFinite(date.getTime())||date.getTime()<0||!$('usage-compare-similar').checked||
+      new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)!==input.slice(0,16)){
+    box.replaceChildren(node('p','follow-unresolved',t('compare_invalid')));return;
+  }
+  const key=followKey(),request=++comparisonState.request;
+  const query=new URLSearchParams({work:selectedWork().id,at:String(Math.floor(date.getTime()/1000)),context:'similar',lang:LANG});
+  const current=()=>request===comparisonState.request&&key===followKey()&&!usageState.stopped;
+  comparisonState.busy=true;$('usage-compare-submit').disabled=true;
+  box.replaceChildren(node('p','section-note',t('compare_wait')));
+  try{
+    const result=await api('/api/usage/work/compare?'+query);
+    if(!current())return;
+    box.replaceChildren();
+    if(name)box.append(node('h3','follow-change',name));
+    const windows=node('div','follow-windows');
+    for(const key of ['before','after']){
+      const period=result[key],section=node('section','');
+      section.append(node('h4','',t('compare_'+key)),node('strong','',t('compare_count',{n:number(period.sessions),responses:number(period.responses)})));
+      if(!result.comparison.limitations.length)section.append(node('p','',t('compare_volume',{tokens:number(period.tokens)})));
+      section.append(node('p','',usageDate(period.since)+' → '+usageDate(period.until)));
+      windows.append(section);
+    }
+    box.append(windows);comparisonChart(box,result.comparison);
+    box.append(node('p','section-note',t('follow_caution')));
+    if(box.getBoundingClientRect && box.getBoundingClientRect().top>window.innerHeight*0.55)box.scrollIntoView({block:'start'});
+  }catch(error){if(current())box.replaceChildren(node('p','follow-unresolved',comparisonError(error)));}
+  finally{if(request===comparisonState.request){comparisonState.busy=false;$('usage-compare-submit').disabled=workBlocked();}}
+}
+function renderStoredComparison(card,record){
+  const chart=node('div',''),button=node('button','quiet',t('compare_parts')),note=node('p','section-note');
+  comparisonChart(chart,record.comparison);
+  button.type='button';button.followRecord=record.id;note.setAttribute('role','status');
+  button.addEventListener('click',async()=>{
+    if(button.pending||workBlocked()||!selectedWork())return;
+    const key=followKey(),query=new URLSearchParams({work:selectedWork().id,record:record.id,lang:LANG});
+    button.pending=true;button.disabled=true;note.textContent=t('compare_wait');
+    try{
+      const result=await api('/api/usage/work/compare?'+query);
+      if(key!==followKey()||!card.isConnected||usageState.stopped)return;
+      chart.replaceChildren();comparisonChart(chart,result.comparison);
+      button.hidden=true;note.textContent='';
+    }catch(error){note.textContent=comparisonError(error);}
+    finally{button.pending=false;button.disabled=workBlocked();}
+  });
+  card.append(chart,button,note);
+}
 function syncFollowControls(){
   const current=followState.key===followKey(),data=current&&followState.data,blocked=workBlocked()||followState.loading||!data;
   const draft=followState.drafts[selectedWork()?.id];
@@ -1914,7 +2175,7 @@ function syncFollowControls(){
   for(const control of $('usage-follow-records').querySelectorAll('button,select,textarea')){
     const record=data&&data.items.find(r=>r.id===control.followRecord);
     const review=record&&draft?.reviews?.[record.id];
-    control.disabled=blocked||!record||(control.followAction==='review'&&(!record.ready||!validFollowText(review?.note||'')));
+    control.disabled=blocked||Boolean(control.pending)||!record||(control.followAction==='review'&&(!record.ready||!validFollowText(review?.note||'')));
   }
 }
 async function loadFollowups(force=false){
@@ -1927,6 +2188,29 @@ async function loadFollowups(force=false){
     if(data.ok!==true)throw new Error(t('follow_failed'));followState.data=data;
   }catch(error){if(current())followState.error=error.message;}
   finally{if(request===followState.request){followState.loading=false;if(current()){renderFollowups();syncWorkControls();}}}
+}
+function renderBaseline(data){
+  const box=$('usage-follow-baseline'),preview=data.preview;
+  box.replaceChildren(node('span','',followReading(preview)));
+  const groups=preview.cohorts||[];
+  let eligible=groups.length>0&&!preview.limitations.length;
+  if(!groups.length)box.append(node('span','follow-unresolved',t('compare_empty')));
+  for(const group of groups){
+    const remaining=data.minimum_sessions-group.sessions;
+    box.append(node('span','',t('compare_group',{agent:usageAgents[group.agent]||group.agent,
+      project:group.project_id.slice(0,8),model:group.model,n:number(group.sessions),
+      rate:number(group.median_tokens_per_response)})));
+    if(remaining>0){
+      eligible=false;
+      box.append(node('span','follow-unresolved',t('compare_need',{n:number(remaining)})));
+    }
+    if(group.median_tokens_per_response===0){
+      eligible=false;
+      box.append(node('span','follow-unresolved',t('compare_zero')));
+    }
+  }
+  if(!eligible)box.append(node('strong','',t('compare_limited')));
+  else if(data.fresh)box.append(node('strong','',t('compare_ready',{at:followDate(data.review_at)})));
 }
 function renderFollowups(){
   if(!$('usage-work-followups').open)return;
@@ -1947,7 +2231,7 @@ function renderFollowups(){
       card.append(node('p','section-note',t('follow_context_saved',{context:followWord('follow_context_',record.review.context)})));
       if(record.review.note)card.append(node('p','follow-note',record.review.note));
       if(record.comparison.limitations.length){card.append(node('p','follow-unresolved',t('follow_no_comparison')));followLimits(card,record.comparison.limitations);}
-      else{card.append(node('p','section-note',t('follow_metric')));for(const c of record.comparison.cohorts)card.append(node('p','follow-delta',t('follow_delta',{agent:usageAgents[c.agent]||c.agent,project:c.project_id.slice(0,8),model:c.model,before:number(c.before),after:number(c.after),percent:followPercent(c.change_percent)})));}
+      else renderStoredComparison(card,record);
     }else if(record.status==='open'){
       card.append(node('p','section-note',t('follow_due',{date:followDate(record.due_at)})));
       if(record.ready){
@@ -1969,7 +2253,7 @@ function renderFollowups(){
     box.append(card);
   }
   if(!data.items.length)box.append(node('p','section-note',t('follow_empty')));
-  if(!data.items.some(r=>r.status==='open')&&data.items.length<10){form.hidden=false;$('usage-follow-baseline').textContent=followReading(data.preview);$('usage-follow-change').value=draft.change;$('usage-follow-observation').value=draft.observation;$('usage-follow-trigger').value=draft.trigger;followLimits(box,data.preview.limitations);}
+  if(!data.items.some(r=>r.status==='open')&&data.items.length<10){form.hidden=false;renderBaseline(data);$('usage-follow-change').value=draft.change;$('usage-follow-observation').value=draft.observation;$('usage-follow-trigger').value=draft.trigger;followLimits(box,data.preview.limitations);}
 }
 function runFollowup(action,record=null){
   const data=followState.key===followKey()&&followState.data,item=selectedWork(),draft=followDraft();
@@ -1991,7 +2275,8 @@ function workQualityLimited(value){return ['tokens_complete','calls_complete','a
 function syncWorkControls(){
   const box=$('usage-work-items');if(!box)return;
   const blocked=workBlocked(),item=selectedWork();
-  for(const root of [box,$('usage-session-work-items')])if(root)for(const control of root.querySelectorAll('button,input,select,textarea'))control.disabled=blocked;
+  for(const root of [box,$('usage-session-work-items'),$('comparison-content')])if(root)for(const control of root.querySelectorAll('button,input,select,textarea'))control.disabled=blocked;
+  $('usage-compare-submit').disabled=blocked||comparisonState.busy;
   $('usage-work-create').disabled=blocked||!validWorkTitle($('usage-work-create-title').value);
   $('usage-work-select').disabled=blocked||!workProjection()?.items?.length;
   $('usage-work-rename').disabled=blocked||!item||!validWorkTitle($('usage-work-rename-title').value)||$('usage-work-rename-title').value.trim()===item.title;
@@ -2034,6 +2319,7 @@ function renderWorkItems(data){
   renderSelectedWork();renderSessionWorkItems();syncWorkControls();
 }
 function renderSelectedWork(){
+  syncComparison();
   const item=selectedWork(),readable=workProjection()?.readable===true;
   $('usage-work-selected').hidden=!readable||!item;if(!readable||!item)return;
   $('usage-work-rename-title').value=workState.renameDrafts[item.id]??item.title;
@@ -2169,6 +2455,8 @@ $('usage-backup-download').addEventListener('click',downloadUsageBackup);
 $('usage-backup-check').addEventListener('click',checkUsageBackup);
 $('usage-backup-file').addEventListener('change',()=>{$('usage-backup-result').hidden=true;syncBackupControls();});
 $('usage-work-create-title').addEventListener('input',()=>{workState.createDraft=$('usage-work-create-title').value;syncWorkControls();});
+$('usage-compare-form').addEventListener('submit',event=>{event.preventDefault();comparePastChange();});
+for(const id of ['usage-compare-name','usage-compare-at','usage-compare-similar'])$(id).addEventListener('input',clearComparison);
 $('usage-work-followups').addEventListener('toggle',()=>{if($('usage-work-followups').open)loadFollowups();else{followState.request++;followState.loading=false;followState.key='';}});
 $('usage-follow-reload').addEventListener('click',()=>loadFollowups(true));
 $('usage-follow-form').addEventListener('submit',event=>{event.preventDefault();runFollowup('start_followup');});
