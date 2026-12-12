@@ -5,6 +5,7 @@ No model call is made and nothing leaves the computer. Claude Code (~/.claude/pr
 CODEX_HOME) are read. Only numbers and metadata are kept; see records.py.
 """
 import argparse
+import heapq
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -13,6 +14,7 @@ import time
 
 from . import claude_code, codex, records, unzstd, xxh64, zstd, accounting, reconcile, edit_paths, period_usage, checks
 from ..i18n import LANGUAGES, big, count, decimal, language, moment, say, window
+from ..paths import network
 from ..statusline import samples as claude_quota
 from .cache import FileCache, version
 from .forecast import outlook
@@ -40,6 +42,26 @@ class Rescan:
 
     def __init__(self):
         self.kept = None
+        self._watched = ()
+        self._directories = ()
+
+    @staticmethod
+    def _signature(path):
+        try:
+            info = os.stat(path, follow_symlinks=False)
+            return info.st_size, info.st_mtime_ns, info.st_ino
+        except OSError:
+            return None
+
+    def recent_changes(self):
+        """Bounded hint only. The normal scan remains authoritative for discovery."""
+        if any(self._signature(path) != saved for path, saved in self._watched):
+            return True
+        for path, stamp in self._directories:
+            current = self._signature(path)
+            if (current[1] if current else None) != stamp:
+                return True
+        return False
 
     def __call__(self):
         return scan(memo=self)
@@ -85,6 +107,33 @@ class Rescan:
     def keep(self, inputs, sessions, details):
         self.kept = (inputs, self.own_files(), time.monotonic(), sessions, details)
 
+    def _watch_recent(self, inputs, *manifests):
+        # Never wake WSL or probe UNC roots on the fast timer. Keep the original
+        # pre-read signatures so an append during a slow scan isn't missed.
+        local = (row for row in inputs[1] if len(row) == 4 and not network(row[0]))
+        recent = heapq.nlargest(32, local, key=lambda row: row[2])
+        watched = {row[0]: row[1:] for row in recent}
+        directories = {}
+        candidates = {os.path.dirname(path) for path in watched}
+        for manifest in manifests:
+            directories.update(manifest.local_roots)
+            for _, path in manifest.recent_dirs:
+                # The next day/month is created beside the previous one. Its
+                # parent may no longer be among the 16 newest directories.
+                for _ in range(3):
+                    if not path or path in manifest.local_roots:
+                        break
+                    candidates.add(path)
+                    path = os.path.dirname(path)
+        # On Windows the parent's directory listing may hold an older child
+        # timestamp. Use it for ranking only, never as the polling baseline.
+        for parent in candidates:
+            if parent and parent not in directories:
+                info = self._signature(parent)
+                directories[parent] = info[1] if info else None
+        self._watched = tuple(watched.items())
+        self._directories = tuple(directories.items())
+
 
 @input_limits.scoped
 def scan(claude_folders=None, codex_folders=None, retain=False, memo=None):
@@ -99,7 +148,7 @@ def scan(claude_folders=None, codex_folders=None, retain=False, memo=None):
     access=claude_code.discovery.WslRoots()
     from . import archive as archive_rules
     from .discovery import Manifest
-    claude_manifest,codex_manifest=Manifest(),Manifest()
+    claude_manifest,codex_manifest=Manifest(track_changes=memo is not None),Manifest(track_changes=memo is not None)
     from .sources import Store as SourceStore
     from ..paths import cache_folder
     # An explicitly disabled/unsafe cache cannot supply preferences. Keep the existing
@@ -114,6 +163,9 @@ def scan(claude_folders=None, codex_folders=None, retain=False, memo=None):
     if memo is not None:
         inputs=memo.inputs([*claude_files,*codex_files],skipped,
                            (codex_key,claude_key,claude_folders,codex_folders,retain,len(claude_files)))
+        # Capture before parsing so new logs arriving mid-scan trigger another
+        # check. Refresh directory timestamps even on a memo hit, not its TTL.
+        memo._watch_recent(inputs,claude_manifest,codex_manifest)
         reused=memo.reuse(inputs)
         if reused is not None:
             sessions,details=reused

@@ -173,7 +173,9 @@ def inspect(sessions, access=None):
             reasons.update(problems)
             # /rename is appended to the transcript, including when the index is stale.
             head = reader.read(source, head=True)
-            tail = reader.read(source, tail=True)
+            # A complete, verified head already includes every rename. Avoid
+            # opening and charging the same bytes to the read budget twice.
+            tail = reader.read(source, tail=True) if head.reason or head.limited else Read()
             missing_transcript = any(r.reason == 'metadata_missing' for r in (head, tail))
             reasons.update(r.reason for r in (head, tail) if r.reason)
             for row in _rows(head.text + '\n' + tail.text, reasons):
