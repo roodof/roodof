@@ -102,6 +102,16 @@ class ProjectionTests(unittest.TestCase):
                 self.assertEqual(data['quota'],all_data['quota'])
                 self.assertEqual(data['quota']['latest'][0]['used_percent'],35)
 
+    def test_meter_keeps_latest_sample_and_last_on_ties_without_a_second_report(self):
+        from pler.usage.summary import summarize
+        rows=sessions()
+        rows[1].quota=[(NOW,300,42),(NOW-timedelta(days=1),300,7)]
+        with patch('pler.dashboard.summarize', wraps=summarize) as summary:
+            data=project_view(rows,{},agent='codex',days=0,now=NOW)
+            self.assertEqual(summary.call_count,1)
+        self.assertEqual(data['quota']['latest'][0]['used_percent'],42)
+        self.assertEqual(data['quota']['plan'],'plus')
+
 
 class SnapshotTests(unittest.TestCase):
     def test_refresh_is_single_flight_and_does_not_block_snapshot_reads(self):
@@ -203,6 +213,15 @@ class ServerTests(unittest.TestCase):
             code, _, body = self.request('/api/usage')
         self.assertEqual((code, json.loads(body)['state']), (200, 'idle'))
         self.assertEqual(self.request('/api/usage/export')[0], 400)
+
+    def test_private_scan_progress_never_builds_a_report(self):
+        path='/api/usage/scan-state'
+        self.assertEqual(self.request(path,authenticated=False)[0],401)
+        self.assertEqual(self.request(path+'?project=all')[0],400)
+        with patch.object(self.server.dashboard,'view',side_effect=AssertionError('unexpected report')):
+            for state in ('idle','scanning','ready','error'):
+                self.server.dashboard.state=state
+                self.assertEqual(json.loads(self.request(path)[2]),dict(state=state))
 
     def test_reading_again_needs_the_page_token_and_an_empty_request(self):
         self.assertEqual(self.request('/api/usage/refresh', 'POST', {})[0], 403)

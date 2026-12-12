@@ -2,7 +2,8 @@
 // Run the shipped live quota warning against a fake page, clock, storage and Notification; no browser needed.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),test=require('node:test');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../src/pler/web/app.js'),'utf8');
-const code=source.slice(source.indexOf('function quotaWindowNow('),source.indexOf('function usageOutlookText('));
+const code=source.slice(source.indexOf('function scheduleScanPoll('),source.indexOf('async function performUsageLoad('))+
+  source.slice(source.indexOf('function quotaWindowNow('),source.indexOf('function usageOutlookText('));
 const NOW=Date.parse('2026-10-31T12:00:00Z'),iso=offset=>new Date(NOW+offset).toISOString(),MIN=60e3,HOUR=3600e3;
 function element(tag='div',cls='',text=''){
   return {tag,className:cls,textContent:text,hidden:false,checked:false,type:'',children:[],
@@ -22,7 +23,7 @@ function page({permission='granted',outlook=[],local={},session={},answer='grant
     t:(key,values)=>values?key+' '+JSON.stringify(values):key,usageAgents:{'claude-code':'Claude Code',codex:'Codex'},
     usageWindow:minutes=>minutes===300?'5-hour':'weekly',usageDate:value=>value,usageDuration:seconds=>Math.round(seconds/60)+' min',
     node:(tag,cls,text)=>element(tag,cls,text),localStorage:storage(local),sessionStorage:storage(session),Notification:FakeNotification,
-    post:async(path,body)=>{posts.push(path);},loadUsage:async()=>{loads.push(true);},
+    post:async(path,body)=>{posts.push(path);return {started:true};},loadUsage:async()=>{loads.push(true);},
     setInterval:(handler,every)=>{intervals.push([handler,every]);return intervals.length;},clearInterval:()=>{},JSON,Set,Number,Math});
   vm.runInContext(code,context);
   context.live=()=>vm.runInContext('liveState',context);  // a top-level const is not a context property
@@ -77,7 +78,7 @@ test('live watching reads again on a timer, never while the user is busy, and re
   const p=page();
   p.context.setLiveWatch(true);
   assert.deepEqual(JSON.parse(p.context.localStorage.values['pler-live']),{watch:true,notify:false});
-  assert.equal(p.intervals[0][1],5*60e3);assert.equal(p.ids['usage-live-watch'].checked,true);
+  assert.equal(p.intervals[0][1],3000);assert.equal(p.ids['usage-live-watch'].checked,true);
   const tick=p.intervals[0][0];
   p.doc.activeElement={tagName:'INPUT',type:'text'};await tick();
   p.doc.activeElement={tagName:'INPUT',type:'checkbox'};p.doc.dialogOpen=true;await tick();
@@ -87,4 +88,52 @@ test('live watching reads again on a timer, never while the user is busy, and re
   p.state.data.state='ready';await tick();
   assert.deepEqual(p.posts,['/api/usage/refresh']);assert.equal(p.loads.length,1);
   p.context.setLiveWatch(false);await tick();assert.equal(p.posts.length,1);
+});
+
+test('fast checks skip unchanged renders, avoid overlapping requests and retain full discovery',async()=>{
+  const p=page(),requests=[];
+  p.context.setLiveWatch(true);
+  p.context.post=async(path,body)=>{requests.push(JSON.stringify(body));return {started:false};};
+  const tick=p.intervals[0][0];
+  await Promise.all([tick(),tick()]);
+  assert.deepEqual(requests,['{"if_changed":true}']);
+  assert.equal(p.loads.length,0);
+  p.context.Date.now=()=>NOW+5*MIN;
+  await tick();
+  assert.equal(requests[1],'{}');assert.equal(p.loads.length,1);
+  p.context.post=async()=>{p.doc.dialogOpen=true;return {started:true};};
+  await tick();assert.equal(p.loads.length,1);
+  p.doc.dialogOpen=false;await tick();assert.equal(p.loads.length,2);
+});
+
+test('active scans only poll progress, then load one report without interrupting an edit',async()=>{
+  const p=page(),timers=[],states=['scanning','ready'];
+  p.context.setTimeout=(fn,delay)=>timers.push({fn,delay});
+  p.context.clearTimeout=()=>{};
+  p.context.api=async path=>{assert.equal(path,'/api/usage/scan-state');return {state:states.shift()};};
+  p.context.post=async()=>({started:true,state:'scanning'});
+  p.context.setLiveWatch(true);
+  const tick=p.intervals[0][0];
+  await tick();await tick();
+  assert.equal(timers.length,1);assert.equal(p.loads.length,0);
+  await timers[0].fn();
+  assert.equal(timers.length,2);assert(timers[1].delay>timers[0].delay);
+  p.doc.dialogOpen=true;
+  await timers[1].fn();assert.equal(p.loads.length,0);
+  p.doc.dialogOpen=false;await tick();
+  assert.equal(p.loads.length,1);
+  p.context.scheduleScanPoll({state:'scanning'});
+  p.state.revision=10; // a newer filter request supersedes this poll
+  await timers[2].fn();assert.equal(p.loads.length,1);
+});
+
+test('a failed live read retries the report even when no more files change',async()=>{
+  const p=page();
+  p.context.setLiveWatch(true);
+  p.state.readError=true;p.state.data.state='scanning';
+  const tick=p.intervals[0][0];
+  await tick();await tick();
+  assert.equal(p.loads.length,1);assert.equal(p.posts.length,0);
+  p.context.Date.now=()=>NOW+30000;
+  await tick();assert.equal(p.loads.length,2);assert.equal(p.posts.length,0);
 });

@@ -155,6 +155,22 @@ class SessionIdentityTests(IsolatedMetadata):
         write_jsonl(path, codex_rows('different-invented-provider', 80, 0))
         rows, _ = scan(); self.assertNotEqual(verdicts.session_code(rows[0]), original)
 
+    def test_windows_volume_lookup_is_shared_by_siblings_only_within_one_pass(self):
+        if os.name != 'nt':
+            self.skipTest('Windows volume identity')
+        first = self.seed()
+        second = first.with_name('rollout-second.jsonl')
+        third = first.parent / 'next' / 'rollout-third.jsonl'
+        for path in (second, third):
+            write_jsonl(path, codex_rows('another', 80, 0))
+        with patch.object(identities, '_volume', wraps=identities._volume) as lookup:
+            samples = identities.sample([first, second, third])
+            self.assertEqual(lookup.call_count, 2)
+            self.assertEqual(len(samples), 3)
+            self.assertNotEqual(samples[str(first)][1], samples[str(second)][1])
+            self.assertEqual(identities.sample([first, second]), {str(p): samples[str(p)] for p in (first, second)})
+            self.assertEqual(lookup.call_count, 3)
+
     def test_network_sampling_never_probes_a_remote_or_wsl_path(self):
         with patch.object(identities.discovery, 'local', side_effect=AssertionError('network probe')):
             self.assertEqual(identities.sample(['//server/log.jsonl', r'\\wsl.localhost\Invented\log.jsonl']), {})

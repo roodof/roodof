@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from pler.dashboard import UsageDashboard
-from pler.server import Server
+from pler.server import Server,Handler
 from pler.usage import backup,followups as f,work_items as w
 from pler.usage import claude_code,codex
 from pler.usage.cache import FileCache
@@ -54,6 +54,46 @@ def reviewed(context='similar'):
 
 
 class MeasurementTests(unittest.TestCase):
+    def test_compare_at_uses_only_linked_responses_and_separate_component_medians(self):
+        rows=samples()+[session(3+i,NOW+timedelta(days=i),50) for i in range(3)]
+        for row in rows[3:]:
+            row.tokens.update(input=20,cache_read=12,cache_write=8,output=10,reasoning=5)
+            row._usage_events[0]['tokens']=dict(row.tokens)
+        members=[session_code(s) for s in rows]
+        rows.append(session(10,NOW,1000000))
+        def result(similar=True):
+            return f.compare_at(rows,members,NOW,NOW+f.WINDOW,{},similar=similar)
+        measured=result()
+        group=measured['comparison']['cohorts'][0]
+        self.assertEqual((group['before'],group['after'],group['change_percent']),(200,50,-75))
+        self.assertEqual({k:v['after'] for k,v in group['parts'].items()},
+                         dict(input=20,cache_read=12,cache_write=8,output=10))
+        self.assertEqual(measured['after']['tokens'],150)
+        self.assertNotIn('session_ids',json.dumps(measured))
+        self.assertIn('context_unknown',result(False)['comparison']['limitations'])
+        self.assertEqual(f.compare_at(rows,members,NOW,NOW,{},similar=True)['reason'],'early')
+        members.pop()
+        self.assertEqual(result()['comparison'],dict(cohorts=[],limitations=['small_sample']))
+
+    def test_shorter_responses_can_use_more_tokens_per_session_across_the_same_boundary(self):
+        rows=[]
+        for i in range(3):
+            row=session(i,NOW-timedelta(hours=1),100)
+            row.ended=NOW+timedelta(hours=1)
+            for minute in (1,2,3):
+                at=NOW+timedelta(minutes=minute)
+                row._usage_events.append(dict(first=at,at=at,tokens=dict(empty_tokens(),input=60),usd=0))
+            row.calls=4
+            row.models['invented-model']=4
+            row.model_tokens['invented-model']=row.tokens['input']=280
+            rows.append(row)
+        measured=f.compare_at(rows,[session_code(s) for s in rows],NOW,NOW+f.WINDOW,{},similar=True)
+        group=measured['comparison']['cohorts'][0]
+        self.assertEqual(group['change_percent'],-40)
+        self.assertEqual(group['session_tokens'],dict(before=100,after=180))
+        self.assertEqual(group['session_responses'],dict(before=1,after=3))
+        self.assertEqual((measured['before']['tokens'],measured['after']['tokens']),(300,540))
+
     def test_equal_half_open_windows_never_copy_active_session_totals(self):
         row=samples()[0];old=row._usage_events[0]
         old['first']=NOW-f.WINDOW;old['at']=NOW-f.WINDOW
@@ -225,7 +265,43 @@ class FollowupFixture(IsolatedMetadata):
 
 
 class FollowupDashboardTests(FollowupFixture):
+    def test_local_comparison_route_reads_existing_snapshot_and_checks_saved_fingerprints(self):
+        from types import SimpleNamespace
+        record_id=self.start()
+        self.advance()
+        view=self.board.followup_view(self.identity,now=self.clock)
+        review=self.board.mutate_followup('review_followup',self.identity,view['items'][0]['review_revision'],
+            record_id=record_id,context='similar',now=self.clock)
+        self.assertTrue(review['ok'])
+        def request(query,auth=True):
+            h=object.__new__(Handler)
+            h.server=SimpleNamespace(origin='http://127.0.0.1:8000',dashboard=self.board,token='a'*64)
+            h.headers={'Host':'127.0.0.1:8000'}
+            if auth: h.headers['X-PLER-Token']=h.server.token
+            h.path='/api/usage/work/compare?work='+self.identity+'&'+query
+            replies=[]
+            h._send=lambda code,value:replies.append((code,value))
+            h.do_GET()
+            return replies[0]
+        query='at='+str(int(NOW.timestamp()))+'&context=similar'
+        self.assertEqual(request(query,False)[0],401)
+        for invalid in [query+'&at=1',query+'&record='+record_id,'at=1',query+'&extra=1']:
+            self.assertEqual(request(invalid)[0],400)
+        code,value=request(query)
+        self.assertEqual(code,200)
+        self.assertNotIn(PRIVATE,json.dumps(value))
+        self.assertEqual(request('record='+record_id),(200,value))
+        self.assertEqual(value['comparison']['cohorts'][0]['parts']['input'],dict(before=200,after=100))
+        self.assertEqual(self.reads,2)
+        self.rows[0].tokens['input']+=1
+        self.rows[0]._usage_events[0]['tokens']['input']+=1
+        self.assertEqual(request('record='+record_id)[0],409)
+        self.assertEqual(self.board.followup_view(self.identity,now=self.clock)['items'][0]['baseline'],view['items'][0]['baseline'])
+
     def test_baseline_is_fixed_lazy_reads_do_not_rescan_and_weekly_review_is_explicit(self):
+        preview=self.board.followup_view(self.identity,now=self.clock)
+        self.assertEqual(preview['minimum_sessions'],f.MIN_SESSIONS)
+        self.assertEqual(f.date(preview['review_at']),f.date(preview['observed_at'])+f.WINDOW)
         self.start();first=self.board.followup_view(self.identity,now=self.clock)['items'][0]
         self.assertFalse(first['ready']);self.assertEqual(self.reads,1)
         self.assertEqual(self.board.mutate_followup('review_followup',self.identity,'a'*24,record_id=first['id'],now=self.clock)['reason'],'early')
