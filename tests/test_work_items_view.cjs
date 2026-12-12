@@ -53,6 +53,35 @@ function page(data=snapshot(),lang='en',restore){
   p.type=(id,text)=>{elements[id].value=text;elements[id].fire('input');};context.renderWorkItems(data);return p;
 }
 
+test('any past change can be compared privately, with separate bars and no zero-based percentage',async()=>{
+  for(const lang of ['en','tr']){
+    const p=page(snapshot(),lang),e=p.elements;
+    p.type('usage-compare-name','<private workflow>');
+    p.type('usage-compare-at','2026-11-01T12:00');
+    await p.context.comparePastChange();assert.equal(p.getRequests.length,0);
+    e['usage-compare-similar'].checked=true;
+    const r=followRecord('reviewed');
+    r.review.after.tokens=750;r.review.after.responses=15;
+    r.comparison.cohorts[0].session_tokens={before:200,after:250};
+    r.comparison.cohorts[0].session_responses={before:2,after:5};
+    r.comparison.cohorts[0].parts={input:{before:80,after:30},cache_read:{before:0,after:10},cache_write:{before:0,after:0},output:{before:20,after:10}};
+    p.getReply=Promise.resolve({ok:true,before:r.baseline,after:r.review.after,comparison:r.comparison});
+    await p.context.comparePastChange();
+    assert.equal(p.requests.length,0);assert.equal(p.getRequests.length,1);
+    assert.doesNotMatch(p.getRequests[0],/private|workflow/);
+    assert.match(e['usage-compare-result'].textContent,/<private workflow>/);
+    assert.doesNotMatch(e['usage-compare-result'].textContent,/Infinity|NaN|undefined/);
+    assert.equal(e['usage-compare-result'].querySelectorAll('meter').length,12);
+    const report=e['usage-compare-result'].textContent;
+    assert.match(report,lang==='en'?/Fewer tokens per response, more per session/:/Yanıt başına tüketim düştü, oturum başına arttı/);
+    assert.match(report,lang==='en'?/from 2 to 5/:/2 → 5/);
+    assert.match(report,lang==='en'?/750 tokens in total/:/Toplam 750 token/);
+    e['usage-work-select'].value=X;e['usage-work-select'].fire('change');
+    assert.equal(e['usage-compare-result'].textContent,'');assert.equal(e['usage-compare-name'].value,'');
+    assert.equal(e['usage-compare-similar'].checked,false);
+  }
+});
+
 test('follow-ups are lazy, bounded to the selected work and do not add source reads on initial load',async()=>{
   const p=page();assert.equal(p.getRequests.length,0);await openFollow(p);
   assert.match(p.getRequests[0],/work=111111111111111111111111&lang=en/);
@@ -103,7 +132,7 @@ test('unresolved comparisons explain the reason and display no numerical gain',a
 
 test('follow-up notes and model names render as literal text in both languages',async()=>{
   for(const lang of ['en','tr']){const p=page(snapshot(),lang),r=followRecord('reviewed');r.change='<img src=x onerror=bad>';r.comparison.cohorts[0].model='<script>bad</script>';p.followData=followView([r]);await openFollow(p);
-    assert.match(p.elements['usage-follow-records'].textContent,/<img src=x onerror=bad>/);assert.match(p.elements['usage-follow-records'].textContent,/<script>bad<\/script>/);assert.match(p.elements['usage-follow-records'].textContent,lang==='en'?/\(-50%\)/:/\(-%50\)/);
+    assert.match(p.elements['usage-follow-records'].textContent,/<img src=x onerror=bad>/);assert.match(p.elements['usage-follow-records'].textContent,/<script>bad<\/script>/);assert.match(p.elements['usage-follow-records'].textContent,lang==='en'?/50% fewer tokens per response/:/Yanıt başına %50 daha az token/);
   }
 });
 

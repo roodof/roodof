@@ -4,7 +4,7 @@
 
 Ayrıntılı davranış, terminal komutları ve veri kuralları. Ekran görüntülü kısa tanıtım için [README](../README.tr.md).
 
-> `roodof` komutunu kullan (taşınabilir Windows paketinde `Roodof.cmd`). 0.9.31'de veri klasörü (`%LOCALAPPDATA%\pler`) ve ortam değişkenleri (`PLER_*`) hâlâ Roodof'un eski iç adını taşır; yakın bir sürümde verilerin taşınarak Roodof adlarına geçecek.
+> `roodof` komutunu kullan (taşınabilir Windows paketinde `Roodof.cmd`). 0.9.32'de veri klasörü (`%LOCALAPPDATA%\pler`) ve ortam değişkenleri (`PLER_*`) hâlâ Roodof'un eski iç adını taşır; yakın bir sürümde verilerin taşınarak Roodof adlarına geçecek.
 
 ## Kurulum
 

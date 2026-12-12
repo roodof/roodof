@@ -11,7 +11,7 @@ import re
 import statistics
 import unicodedata
 
-from .records import TOKEN_FIELDS,total,empty_tokens,add_tokens
+from .records import ADDED,TOKEN_FIELDS,total,empty_tokens,add_tokens
 from .period_usage import event_time,_reason
 from .verdicts import session_code
 
@@ -121,25 +121,27 @@ def validate(records):
     return clean
 
 
-def measure(sessions,members,since,until,observed_at,sources=None):
+def measure(sessions,members,since,until,observed_at,sources=None,*,breakdown=None):
     """Each session contributes only dated responses wholly inside [since, until).
 
     Median is computed over per-session response averages, within exact
     agent/project/model cohorts. No whole active-session total becomes a week.
     """
     sources=sources or {};limits=set();found={};cohorts={};ledger=[];included=[]
+    rates={}
+    selected=set(members)
     for s in sessions:
         identity=session_code(s)
-        if identity in members and identity in found and found[identity] is not s: limits.add('duplicate_sessions')
+        if identity not in selected: continue
+        if identity in found and found[identity] is not s: limits.add('duplicate_sessions')
         found.setdefault(identity,s)
-    missing=sum(identity not in found for identity in members)
+    missing=len(selected)-len(found)
     if missing: limits.add('missing_sessions')
     archive=sources.get('archive') or {}
     if sources.get('skipped') or archive.get('errors') or archive.get('evicted_files'): limits.add('source_incomplete')
     excluded=boundary=events_seen=0
-    for identity in sorted(set(members)):
-        s=found.get(identity)
-        if s is None: continue
+    for identity in sorted(found):
+        s=found[identity]
         events=getattr(s,'_usage_events',None)
         start,end=event_time(s.started),event_time(s.ended)
         relevant=start is None or end is None or start<until and end>=since
@@ -185,6 +187,18 @@ def measure(sessions,members,since,until,observed_at,sources=None):
             limits.add('measurement_limit');excluded+=1;continue
         value=cohorts.setdefault(key,dict(tokens=0,responses=0,rates=[]))
         value['tokens']+=n;value['responses']+=len(chosen);value['rates'].append(n/len(chosen))
+        if breakdown is not None:
+            # Use precisely the same accepted responses as the headline. Reasoning
+            # is already included in output. Never change the frozen record format.
+            if key not in rates:
+                rates[key]={field:[] for field in (*ADDED,'session_tokens','session_responses')}
+            parts=rates[key]
+            # Use only the responses within this window, even if a session
+            # spans both weeks. Neither median can be inferred from the other.
+            parts['session_tokens'].append(n)
+            parts['session_responses'].append(len(chosen))
+            for field in ADDED:
+                parts[field].append(sum(t[field] for _,_,t in chosen)/len(chosen))
         included.append(identity)
         ledger.extend(digest([identity,*key,*event]) for event in chosen)
     rows=[dict(agent=a,project_id=p,model=m,tokens=v['tokens'],responses=v['responses'],sessions=len(v['rates']),
@@ -195,17 +209,27 @@ def measure(sessions,members,since,until,observed_at,sources=None):
                 limitations=sorted(limits),session_ids=sorted(included))
     result['fingerprint']=digest(dict(ledger=sorted(ledger),since=result['since'],until=result['until'],limitations=result['limitations'],
                                       excluded=excluded,missing=missing,boundary=boundary))
-    return validate_snapshot(result)
+    snapshot=validate_snapshot(result)
+    if breakdown is not None:
+        for key,parts in rates.items():
+            breakdown[key]={field:statistics.median(values) for field,values in parts.items()}
+    return snapshot
 
 
 def comparison(record):
     """Only a descriptive within-cohort numeric difference; unknown context stays open."""
     if record['status']!='reviewed': return dict(limitations=[],cohorts=[])
-    review=record['review'];before=record['baseline'];after=review['after']
-    limits=set(before['limitations'])|set(after['limitations'])
+    review=record['review']
+    limits=set()
     if not review['baseline_match']: limits.add('baseline_changed')
     if not review['parser_match']: limits.add('parser_changed')
     if review['context']!='similar': limits.add('context_'+review['context'])
+    return _compare_windows(record['baseline'],review['after'],limits)
+
+
+def _compare_windows(before,after,limits):
+    limits.update(before['limitations'])
+    limits.update(after['limitations'])
     key=lambda c:(c['agent'],c['project_id'],c['model'])
     left={key(c):c for c in before['cohorts']};right={key(c):c for c in after['cohorts']}
     if set(left)!=set(right): limits.add('cohort_changed')
@@ -218,3 +242,31 @@ def comparison(record):
             rows.append(dict(agent=k[0],project_id=k[1],model=k[2],before=a['median_tokens_per_response'],after=b['median_tokens_per_response'],
                              change_percent=round((b['median_tokens_per_response']/a['median_tokens_per_response']-1)*100,2)))
     return dict(limitations=sorted(limits),cohorts=rows)
+
+
+def compare_at(sessions,members,anchor,observed,sources,*,similar=False,saved=None):
+    """Read-only paired windows. Called only on an explicit comparison request."""
+    end=anchor+WINDOW
+    if end>observed:
+        return dict(ok=False,reason='early')
+    left,right={},{}
+    before=measure(sessions,members,anchor-WINDOW,anchor,observed,sources,breakdown=left)
+    after=measure(sessions,members,anchor,end,observed,sources,breakdown=right)
+    if saved is not None:
+        # A previous review stays frozen even after the underlying logs rotate.
+        # Only attach details if both original windows are reproducible.
+        for current,original in ((before,saved['baseline']),(after,saved['review']['after'])):
+            if (current['fingerprint']!=original['fingerprint'] or current['cohorts']!=original['cohorts']):
+                return dict(ok=False,reason='conflict')
+        result=comparison(saved)
+    else:
+        result=_compare_windows(before,after,set() if similar is True else {'context_unknown'})
+    for row in result['cohorts']:
+        key=row['agent'],row['project_id'],row['model']
+        row['parts']={field:dict(before=left[key][field],after=right[key][field]) for field in ADDED}
+        for field in ('session_tokens','session_responses'):
+            row[field]=dict(before=left[key][field],after=right[key][field])
+    def counts(value):
+        return {key:value[key] for key in ('since','until','sessions','responses','tokens',
+                                            'excluded_sessions','boundary_sessions','missing_sessions')}
+    return dict(ok=True,before=counts(before),after=counts(after),comparison=result)

@@ -25,10 +25,13 @@ def label(path, home=None, temp=None, lang='en'):
     """Display name: the last two folders are enough to recognise a project; temp and home say what they are."""
     if not path:
         return None
-    key = _key(path)
-    if key == _key(str(temp or tempfile.gettempdir())):
+    return _display(path, _key(path), _key(str(temp or tempfile.gettempdir())), _key(str(home or Path.home())), lang)
+
+
+def _display(path, key, temp_key, home_key, lang):
+    if key == temp_key:
         return say(lang, 'temp_folders')
-    if key == _key(str(home or Path.home())):
+    if key == home_key:
         return say(lang, 'home_folder')
     parts = [part for part in path.replace('\\', '/').split('/') if part]
     return '/'.join(parts[-2:]) if len(parts) > 1 else path
@@ -42,13 +45,17 @@ def labels(paths, lang='en', home=None, temp=None):
     distinguish them. Callers keep this full-timeline mapping when filtering.
     """
     grouped = {}
-    for path in paths:
+    for path in dict.fromkeys(paths):
         identity = ('project', _key(path)) if path else ('unknown', '')
         grouped.setdefault(identity, set()).add(path)
+    if any(identity[0] == 'project' for identity in grouped):
+        temp_key = _key(str(temp or tempfile.gettempdir()))
+        home_key = _key(str(home or Path.home()))
     names, codes = {}, {}
     for identity, spellings in grouped.items():
         shown = min((value for value in spellings if value), key=lambda value:(value.casefold(), value), default=None)
-        names[identity] = label(shown, home, temp, lang) or say(lang, 'unknown_project').capitalize()
+        names[identity] = (_display(shown, identity[1], temp_key, home_key, lang) if shown
+                           else say(lang, 'unknown_project').capitalize())
         codes[identity] = hashlib.sha256((identity[0] + ':' + identity[1]).encode('utf-8')).hexdigest()
     collisions = {}
     for identity, name in names.items():

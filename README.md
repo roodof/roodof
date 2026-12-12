@@ -13,6 +13,7 @@ See what Claude Code and Codex used, from their own logs on your computer: token
 
 **What it shows**
 
+- **Compare a workflow change.** Choose the date you changed a tool or instruction. Compare tokens per response and per session across the seven days on each side, grouped by project, agent and model. Use similar tasks. A difference alone cannot establish what caused it.
 - Tokens per day for Claude Code and Codex, side by side
 - **Projects by day:** pick a day and see which repo used the most tokens
 - Tokens by project and model, and where your 5-hour and weekly quota is heading
@@ -26,7 +27,7 @@ See what Claude Code and Codex used, from their own logs on your computer: token
 
 ## Get started on Windows
 
-1. Download **[Roodof-Setup-0.9.31.exe](https://roodof.com/downloads/Roodof-Setup-0.9.31.exe)**. It installs for your user only: no administrator rights and no separate Python needed.
+1. Download **[Roodof-Setup-0.9.32.exe](https://roodof.com/downloads/Roodof-Setup-0.9.32.exe)**. It installs for your user only: no administrator rights and no separate Python needed.
 2. The installer is not code-signed yet, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** if you trust the download. The file sizes and SHA-256 hashes are listed on [roodof.com](https://roodof.com/).
 3. Open Roodof from Start or the desktop shortcut and choose **See your sessions**. If nothing appears, widen the filters or use **Add a log folder** (for example a running WSL distribution).
 

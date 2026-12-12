@@ -1,5 +1,6 @@
 """Discover local regular log files without following network paths. The user's own links or junctions to a
 log folder itself are followed; links inside a log folder never are."""
+import heapq
 import os
 from pathlib import Path
 import stat
@@ -80,10 +81,28 @@ def contains(root,path):
 
 class Manifest:
     """Selected roots and successful whole-root enumeration, never an inference from an empty list."""
-    def __init__(self):
+    def __init__(self, track_changes=False):
         self.roots={}
         self.complete=set()
         self.found=set()
+        self.track_changes=track_changes
+        self.local_roots={}
+        self.recent_dirs=[]
+
+    def watch_root(self, path, stamp):
+        # Only the resolved, approved local path. A first session can create a
+        # previously absent projects/ or sessions/ directory.
+        if not self.track_changes or network(path) or str(path) in self.local_roots:
+            return
+        self.local_roots[str(path)]=stamp
+
+    def watch_directory(self, path, info):
+        # Reuse the directory entry already obtained during discovery. Include
+        # empty project and calendar folders even when they have no recent log.
+        if self.track_changes and not network(path):
+            heapq.heappush(self.recent_dirs, (info.st_mtime_ns, str(path)))
+            if len(self.recent_dirs)>16:
+                heapq.heappop(self.recent_dirs)
 
     def select(self,path):
         value=key(path)
@@ -112,10 +131,13 @@ def folders(bases, names, issues=None, access=None, explicit=False, manifest=Non
             path=chosen(safe/name,issues,access)
             if path is None: continue
             if manifest is not None: manifest.select(path)
+            info=None
             try:
-                if stat.S_ISDIR(path.stat().st_mode): result.append(path)
+                info=path.stat()
+                if stat.S_ISDIR(info.st_mode): result.append(path)
             except FileNotFoundError: pass
             except OSError as error: note_file_issue(issues,path,type(error).__name__)
+            if manifest is not None: manifest.watch_root(path,info.st_mtime_ns if info else None)
     return result
 
 
@@ -126,7 +148,12 @@ def files(roots, matches, issues=None, access=None, explicit=True, manifest=None
         if manifest is not None: manifest.select(root)
         safe=chosen(root,issues,access,explicit)
         if safe is not None:
-            if manifest is not None: manifest.select(safe)
+            if manifest is not None:
+                manifest.select(safe)
+                if manifest.track_changes and not network(safe) and str(safe) not in manifest.local_roots:
+                    try: stamp=safe.stat().st_mtime_ns
+                    except OSError: stamp=None
+                    manifest.watch_root(safe,stamp)
             pending.append((safe,key(safe)))
     complete={scope:True for _,scope in pending}
     def limit_reached(path):
@@ -148,6 +175,7 @@ def files(roots, matches, issues=None, access=None, explicit=True, manifest=None
                             complete[scope]=False
                         elif stat.S_ISDIR(info.st_mode):
                             if len(pending)>=input_limits.MAX_DIRECTORIES:raise input_limits.ReadLimitExceeded()
+                            if manifest is not None: manifest.watch_directory(entry.path,info)
                             pending.append((Path(entry.path),scope))
                         elif stat.S_ISREG(info.st_mode) and matches(entry.name):
                             input_limits.count('files',1,input_limits.MAX_FILES)

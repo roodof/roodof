@@ -30,6 +30,7 @@ SEEN_REFRESH=86400  # seconds; last_seen only drives the MAX_DAYS limit
 FORMAT=1
 FILENAME='metadata-archive.json'
 GENERATION='metadata-archive-generation.json'
+PREVIEW='startup-totals.json'
 LOCKFILE='metadata-archive.lock'
 _LOCK=threading.RLock()
 _HELD=threading.local()
@@ -638,6 +639,74 @@ def archive_generation():
     except (OSError,ValueError,TypeError,OverflowError): return None
 
 
+def _preview_scope(base):
+    """Bind the tiny preview to this profile's archive and configured sources."""
+    from . import sources
+    signature = _signature(base)
+    if not signature or not preferences.read(base):
+        return None
+    source_file = cache_file(sources.FILENAME, base)
+    if source_file is None:
+        return None
+    try:
+        info = source_file.stat()
+        extra = (info.st_size, info.st_mtime_ns, info.st_ino)
+    except FileNotFoundError:
+        extra = None
+    scope = [_generation(base), signature, sources.defaults(), extra]
+    return hashlib.sha256(_encoded(scope)).hexdigest()
+
+
+def _preview_numbers(value):
+    return (isinstance(value, dict) and set(value) == {'at', 'sessions', 'tokens'}
+            and all(type(n) is int and 0 <= n < 2**53 for n in value.values())
+            and value['sessions'] > 0 and value['at'] > 0)
+
+
+def startup_preview():
+    """Only historical all-time counts, never a source of sessions or live alerts."""
+    try:
+        base = cache_folder()
+        if base is None:
+            return None
+        saved = _read(cache_file(PREVIEW, base), 1024)
+        if not isinstance(saved, dict) or set(saved) != {'summary', 'digest'}:
+            return None
+        summary = saved['summary']
+        if not _preview_numbers(summary) or not 0 <= int(time.time()) - summary['at'] <= 7*86400:
+            return None
+        scope = _preview_scope(base)
+        if scope and saved['digest'] == hashlib.sha256(_encoded([scope, summary])).hexdigest():
+            return summary
+    except (OSError, ValueError, TypeError, OverflowError, RuntimeError):
+        pass
+    return None
+
+
+def save_startup_preview(generation, at, sessions, tokens):
+    """Optional cache. Failure must not prevent a successful scan being shown."""
+    try:
+        base = cache_folder()
+        summary = dict(at=at, sessions=sessions, tokens=tokens)
+        if base is None or not _preview_numbers(summary):
+            return
+        with _locked(base):
+            if _generation(base) != generation:
+                return
+            scope = _preview_scope(base)
+            if scope:
+                digest = hashlib.sha256(_encoded([scope, summary])).hexdigest()
+                _write(cache_file(PREVIEW, base), dict(summary=summary, digest=digest))
+    except (OSError, ValueError, TypeError, OverflowError, RuntimeError):
+        pass
+
+
+def _forget_preview(base):
+    path = cache_file(PREVIEW, base)
+    if path is not None:
+        path.unlink(missing_ok=True)
+
+
 def clear_archive():
     """Forget only Roodof's archive. Generation changes before removal, under the shared save lock."""
     base=cache_folder()
@@ -654,6 +723,7 @@ def clear_archive():
                 result['cleared_files']=len(entries)
             except (OSError,ValueError,TypeError,OverflowError): pass
             _write(cache_file(GENERATION,base),dict(generation=result['clear_generation']))
+            _forget_preview(base)
             path=cache_file(FILENAME,base)
             if path is None: raise OSError('unsafe archive')
             path.unlink(missing_ok=True)
@@ -690,6 +760,7 @@ def set_retention(enabled):
                 current+=1
                 _write(cache_file(GENERATION,base),dict(generation=current))
                 _write(cache_file(preferences.FILENAME,base),preferences.value(enabled))
+                _forget_preview(base)
             result.update(ok=True,retention_enabled=enabled,clear_generation=current)
     except (OSError,ValueError,TypeError,OverflowError): result['errors']=1
     return result
@@ -709,6 +780,7 @@ def reset_cache():
         return result
     try:
         with _locked(base):
+            _forget_preview(base)
             for name in ('claude.json','codex.json','git-survival.json'):
                 path=cache_file(name,base)
                 if path is None:

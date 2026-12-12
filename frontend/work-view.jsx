@@ -137,11 +137,17 @@ export function mountWork({ tr }) {
         <Command.Empty className="ws-cmdk-empty">{words.empty}</Command.Empty>
         {rows.map(row => {
           const isLinked = linked.has(row.id), isChosen = chosen.has(row.id), code = '#' + row.id.slice(0, 8);
+          const title = row.title || (typeof usageSessionName === 'function' ? usageSessionName(row) : row.project);
+          const context = [row.project !== title && row.project, ...row.models.map(model => model.model)].filter(Boolean).join(' · ');
           return <Command.Item key={row.id} value={row.id} disabled={isLinked || Boolean(busy)} onSelect={() => toggle(row.id)}
             keywords={[row.title||'', row.project, agentName(row.agent), code, typeof usageDate === 'function' ? usageDate(row.ended) : '', ...row.models.map(model => model.model)]}
             className={'ws-cmdk-item' + (isChosen ? ' chosen' : '')} data-agent={row.agent}>
             <span className="ws-cmdk-check" aria-hidden="true">{isChosen || isLinked ? <CheckIcon /> : null}</span>
-            <span className="ws-cmdk-main"><strong>{row.title || (typeof usageSessionName === 'function' ? usageSessionName(row) : row.project)}</strong><small>{agentName(row.agent)} · {typeof usageDate === 'function' ? usageDate(row.ended) : ''} · <code>{code}</code></small></span>
+            <span className="ws-cmdk-main">
+              <strong>{title}</strong>
+              <small>{agentName(row.agent)} · {typeof usageDate === 'function' ? usageDate(row.ended) : ''} · <code>{code}</code></small>
+              {context && <span className="ws-session-context" title={context}>{context}</span>}
+            </span>
             <span className="ws-cmdk-side">{isLinked ? <em>{words.linked}</em> : <>{typeof usageShort === 'function' ? usageShort(row.total_tokens) : number(row.total_tokens)} <small>{words.tokens}</small></>}</span>
           </Command.Item>;
         })}
@@ -156,17 +162,18 @@ export function mountWork({ tr }) {
   }
   function CheckIcon() { return <span ref={element => { if (element && !element.firstChild) element.append(icon(Check, 13)); }} />; }
 
-  linkButton.addEventListener('click', () => {
-    if (linking) return;
+  function openPicker() {
+    if (linking || dialog.open || workBlocked()) return;
     const work = typeof selectedWork === 'function' ? selectedWork() : null;
     if (!work) return;
     const rows = (usageState.data?.sessions || []).slice(0, 400);
     flushSync(() => pickerRoot.render(<Picker key={work.id + ':' + Date.now()} work={work} rows={rows} />));
     dialog.showModal();
     dialog.querySelector('.ws-cmdk-input')?.focus();
-  });
+  }
+  linkButton.addEventListener('click', openPicker);
   const add = document.querySelector('.wb-add-sessions');
   if (add) { add.classList.remove('primary'); add.classList.add('secondary'); add.before(linkButton); }
 
-  return { update: paint };
+  return { update: paint, openPicker };
 }

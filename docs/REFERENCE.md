@@ -4,7 +4,7 @@
 
 Detailed behaviour, terminal commands and data rules. For a quick overview with screenshots, see the [README](../README.md).
 
-> Use the `roodof` command (`Roodof.cmd` in the portable Windows package). In 0.9.31 the data folder (`%LOCALAPPDATA%\pler`) and environment variables (`PLER_*`) still carry Roodof's earlier internal name; they move to Roodof names in an upcoming release, with your data carried over.
+> Use the `roodof` command (`Roodof.cmd` in the portable Windows package). In 0.9.32 the data folder (`%LOCALAPPDATA%\pler`) and environment variables (`PLER_*`) still carry Roodof's earlier internal name; they move to Roodof names in an upcoming release, with your data carried over.
 
 ## Install
 

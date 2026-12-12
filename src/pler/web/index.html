@@ -53,6 +53,7 @@
         </section>
         <button id="usage-cache-reset" class="secondary" data-i18n="cache_reset" aria-describedby="usage-cache-help">Rebuild reader cache</button><p id="usage-cache-help" class="section-note" data-i18n="cache_reset_help">Archive, quota samples and preferences stay unchanged.</p><button id="usage-archive-clear" class="quiet" data-i18n="archive_clear" aria-describedby="usage-archive-help">Clear Roodof archive</button><p id="usage-archive-help" class="section-note" data-i18n="archive_clear_help">Clears the whole Roodof archive. Agent logs stay unchanged; copies of deleted sources cannot be recovered.</p>
       </details>
+      <section id="startup-preview" class="usage-panel" role="status" hidden></section>
       <div id="usage-content" hidden>
         <div id="usage-totals" class="usage-totals"></div>
         <section id="usage-dated" class="usage-panel" hidden></section>
@@ -74,6 +75,30 @@
           <p id="usage-work-empty" class="section-note" data-i18n="work_empty">No work groups yet. Create one to collect the sessions for a job.</p>
           <div class="work-controls"><form id="usage-work-create-form" class="work-form"><label for="usage-work-create-title" data-i18n="work_new_title">New work title</label><div class="work-input-action"><input id="usage-work-create-title" maxlength="240" autocomplete="off" data-i18n-placeholder="work_placeholder" placeholder="For example: prepare the first release"><button id="usage-work-create" class="secondary" type="submit" data-i18n="work_create">Create work</button></div></form><div class="work-picker"><label for="usage-work-select" data-i18n="work_choose">Choose work</label><select id="usage-work-select"></select></div></div>
           <div id="usage-work-selected" hidden>
+            <details id="usage-compare" class="work-followups">
+              <summary data-i18n="compare_title">Compare a past change</summary>
+              <p class="section-note" data-i18n="compare_scope">Compare linked sessions from the 7 days before and after a change.</p>
+              <form id="usage-compare-form" class="comparison-form">
+                <label><span data-i18n="compare_name">What changed? (optional)</span><input id="usage-compare-name" type="text" maxlength="160" autocomplete="off"></label>
+                <label><span data-i18n="compare_when">When did it change? (local time)</span><input id="usage-compare-at" type="datetime-local" required></label>
+                <label class="check-label"><input id="usage-compare-similar" type="checkbox" required><span data-i18n="compare_similar">I compared similar tasks under similar conditions.</span></label>
+                <button type="submit" class="primary" id="usage-compare-submit" data-i18n="compare_submit">Compare usage</button>
+              </form>
+              <div id="usage-compare-result" role="status" aria-live="polite"></div>
+            </details>
+            <details id="usage-work-followups" class="work-followups"><summary data-i18n="follow_title">Track a new change or review saved comparisons</summary>
+              <p class="section-note" data-i18n="follow_scope">Record a change to this work, then review two seven-day windows. Uses dated responses in all linked sessions, independently of the main filters. No new model calls.</p>
+              <button id="usage-follow-reload" type="button" class="quiet" data-i18n="follow_reload">Reload follow-ups</button><p id="usage-follow-status" class="section-note" role="status" aria-live="polite"></p>
+              <div id="usage-follow-records"></div>
+              <form id="usage-follow-form" class="work-details-form" hidden>
+                <h3 data-i18n="follow_new">Try a change</h3><p id="usage-follow-baseline" class="section-note"></p><p class="section-note" data-i18n="follow_minimum">For a numeric review, each identical agent/project/model group needs at least three sessions in both windows and your assessment of similar tasks. You can still record an unresolved review.</p>
+                <label for="usage-follow-trigger" data-i18n="follow_trigger">What prompted this?</label><select id="usage-follow-trigger"><option value="quota" data-i18n="follow_trigger_quota">Quota pressure</option><option value="concentration" data-i18n="follow_trigger_concentration">Usage concentration</option><option value="session_pattern" data-i18n="follow_trigger_session_pattern">Session pattern</option><option value="other" data-i18n="follow_trigger_other" selected>Other observation</option></select>
+                <label for="usage-follow-observation" data-i18n="follow_observation">Your observation (optional)</label><textarea id="usage-follow-observation" rows="2" maxlength="2000"></textarea>
+                <label for="usage-follow-change" data-i18n="follow_change">What will you change?</label><textarea id="usage-follow-change" data-i18n-placeholder="compare_hint" rows="3" maxlength="2000" required></textarea>
+                <p class="section-note" data-i18n="follow_private">Up to 1,000 characters per note. Private local records, included in private backups and excluded from normal reports. Deleting this work also deletes its follow-ups.</p>
+                <button id="usage-follow-start" type="submit" class="secondary" data-i18n="follow_start">Save baseline and start</button>
+              </form><p class="section-note" data-i18n="follow_caution">A lower token count does not prove better results, saved money or reduced account quota. Logs may cover only part of a week. Compare the work's outcome separately.</p>
+            </details>
             <form id="usage-work-rename-form" class="work-form work-rename"><label for="usage-work-rename-title" data-i18n="work_edit_title">Work title</label><div class="work-input-action"><input id="usage-work-rename-title" maxlength="240" autocomplete="off"><button id="usage-work-rename" class="secondary" type="submit" data-i18n="work_rename">Save title</button><button id="usage-work-delete" class="quiet" type="button" data-i18n="work_delete">Delete work…</button></div></form>
             <section class="work-outcome" aria-labelledby="usage-work-outcome-title">
               <h3 id="usage-work-outcome-title" data-i18n="work_outcome_title">Goal and outcome</h3>
@@ -96,19 +121,6 @@
             </section>
             <p id="usage-work-counts" class="section-note"></p><p id="usage-work-usage" class="work-usage"></p><p id="usage-work-quality" class="section-note" hidden data-i18n="work_quality">Some selected sessions have incomplete usage or attribution. These are known recorded values, not a complete measurement.</p>
             <section class="work-observations" aria-labelledby="usage-work-observations-title"><h3 id="usage-work-observations-title" data-i18n="work_observations_title">Recorded observations</h3><div id="usage-work-observations"></div><p class="section-note" data-i18n="work_observations_scope">These follow the main filters and cover whole linked sessions. Test/build counts describe each session's latest visible result; Git activity is a time association. They do not prove that the work met its goal.</p></section>
-            <details id="usage-work-followups" class="work-followups"><summary data-i18n="follow_title">Changes to try · weekly follow-up</summary>
-              <p class="section-note" data-i18n="follow_scope">Record a change to this work, then review two seven-day windows. Uses dated responses in all linked sessions, independently of the main filters. No new model calls.</p>
-              <button id="usage-follow-reload" type="button" class="quiet" data-i18n="follow_reload">Reload follow-ups</button><p id="usage-follow-status" class="section-note" role="status" aria-live="polite"></p>
-              <div id="usage-follow-records"></div>
-              <form id="usage-follow-form" class="work-details-form" hidden>
-                <h3 data-i18n="follow_new">Try a change</h3><p id="usage-follow-baseline" class="section-note"></p><p class="section-note" data-i18n="follow_minimum">For a numeric review, each identical agent/project/model group needs at least three sessions in both windows and your assessment of similar tasks. You can still record an unresolved review.</p>
-                <label for="usage-follow-trigger" data-i18n="follow_trigger">What prompted this?</label><select id="usage-follow-trigger"><option value="quota" data-i18n="follow_trigger_quota">Quota pressure</option><option value="concentration" data-i18n="follow_trigger_concentration">Usage concentration</option><option value="session_pattern" data-i18n="follow_trigger_session_pattern">Session pattern</option><option value="other" data-i18n="follow_trigger_other" selected>Other observation</option></select>
-                <label for="usage-follow-observation" data-i18n="follow_observation">Your observation (optional)</label><textarea id="usage-follow-observation" rows="2" maxlength="2000"></textarea>
-                <label for="usage-follow-change" data-i18n="follow_change">What will you change?</label><textarea id="usage-follow-change" rows="3" maxlength="2000" required></textarea>
-                <p class="section-note" data-i18n="follow_private">Up to 1,000 characters per note. Private local records, included in private backups and excluded from normal reports. Deleting this work also deletes its follow-ups.</p>
-                <button id="usage-follow-start" type="submit" class="secondary" data-i18n="follow_start">Save baseline and start</button>
-              </form><p class="section-note" data-i18n="follow_caution">A lower token count does not prove better results, saved money or reduced account quota. Logs may cover only part of a week. Compare the work's outcome separately.</p>
-            </details>
             <ul id="usage-work-members" class="work-members"></ul><button id="usage-work-more" class="quiet" hidden data-i18n="work_more">Show more linked sessions</button><p id="usage-work-no-members" class="section-note" hidden data-i18n="work_no_members">Open a session below and link it to this work.</p>
           </div>
           <p class="section-note" data-i18n="work_scope">Usage follows the main filters and covers whole sessions, not the cost of one change. Search and data-quality list filters do not change this scope. A session may belong to several works; their totals cannot be added. The summary counts each linked session once.</p>

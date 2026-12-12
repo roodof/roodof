@@ -1,3 +1,9 @@
+# Roodof 0.9.32 — Compare workflow changes
+
+- Compare seven days before and after a change in instructions, tools or workflow. See tokens per response alongside tokens per session for the same project, agent and model.
+- Each period needs at least three sessions in the group. Confirm the work is comparable before interpreting the result. The comparison runs locally.
+- English is the default on first launch. Existing language preferences are preserved.
+
 # Roodof 0.9.31 — proje bazlı günlük kullanım
 
 - Kullanım ekranında seçilen günün kayıtlı tokenları proje bazında sıralanır. Gün, grafik veya tarih alanından seçilebilir. Tarihi belirsiz kullanım ve gün sınırını aşan yanıtlar ayrı belirtilir.

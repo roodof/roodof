@@ -121,7 +121,7 @@ def _volume(path, known):
 
 def sample(paths):
     """Two-sided source signatures. Never probe network/WSL paths for local file IDs."""
-    result, volumes = {}, {}
+    result, volumes, folder_volumes = {}, {}, {}
     for name in paths:
         checkpoint()
         if network(name):
@@ -134,7 +134,17 @@ def sample(paths):
             birth = getattr(info, 'st_birthtime_ns', info.st_ctime_ns if os.name == 'nt' else None)
             if not stat.S_ISREG(info.st_mode) or not info.st_ino or birth is None or birth <= 0:
                 continue
-            volume = _volume(path, volumes) if os.name == 'nt' else info.st_dev
+            volume = info.st_dev
+            if os.name == 'nt':
+                # Sibling regular files on the same device share a mount. Only
+                # reuse successful lookups within this pass, never across the
+                # before/after checks. Each path and file ID is still verified.
+                folder = (str(path.parent), info.st_dev)
+                volume = folder_volumes.get(folder)
+                if volume is None:
+                    volume = _volume(path, volumes)
+                    if volume is not None:
+                        folder_volumes[folder] = volume
             if volume is not None:
                 result[str(name)] = (volume, info.st_ino, birth, info.st_size, info.st_mtime_ns)
         except (OSError, ValueError, RuntimeError):
