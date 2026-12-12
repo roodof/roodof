@@ -1,5 +1,53 @@
 @font-face{font-family:Manrope;src:url('/workspace-font.woff2') format('woff2');font-display:swap}
 :root{color-scheme:dark}
+/* Compare shares the selected work and linked sessions with My work. */
+.workspace-redesign[data-screen=compare] .quota-alert{display:none}
+.workspace-redesign[data-screen=compare] .workspace-head .actions{align-self:center;margin:0}
+.workspace-redesign[data-screen=compare] .usage-intro{max-width:70ch}
+.workspace-redesign :is(.cmp-actions,.cmp-modes,.cmp-shortcut) svg{width:16px;height:16px}
+.ws-session-context{font-size:var(--ui-label-size);color:var(--ui-secondary);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.workspace-redesign .cmp-scope h2,.workspace-redesign .cmp-panels h2{margin:0 0 8px;font:600 16px/1.45 var(--display);letter-spacing:-.02em}
+.workspace-redesign .cmp-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.cmp-actions select{flex:1 1 200px;min-width:0;max-width:370px}
+.cmp-actions .cmp-count{color:var(--ui-secondary);font:var(--ui-label-size) var(--body);font-variant-numeric:tabular-nums}
+.cmp-actions button,.workspace-redesign .cmp-shortcut,.cmp-modes button{display:inline-flex;align-items:center;gap:7px}
+.workspace-redesign .cmp-shortcut{margin:10px 0}
+.cmp-scope .work-form{max-width:540px;margin:14px 0 0}
+.cmp-scope .work-input-action input{min-width:0;flex:1}
+.cmp-modes{display:flex;align-items:stretch;gap:22px;border-bottom:1px solid var(--ui-border);margin:10px 0 16px}
+.workspace-redesign .cmp-modes button{background:none;color:var(--ui-secondary);padding:11px 1px;border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;font-size:var(--ui-body-size)}
+.workspace-redesign .cmp-modes button[aria-pressed=true]{color:var(--ui-text);border-color:var(--ui-accent)}
+.workspace-redesign .cmp-modes button:hover{color:var(--ui-text)}
+.workspace-redesign .cmp-panels :is(#usage-compare,#usage-work-followups)[open]{padding:18px;background:var(--ui-surface);margin:0;border-color:var(--ui-border)}
+.cmp-panels details>summary[hidden]{display:none!important}
+.cmp-panels .comparison-form{margin:18px 0 0;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cmp-timeline{display:grid;grid-template-columns:1fr max-content 1fr;align-items:stretch;grid-column:1/-1;background:var(--ui-canvas);border:1px solid var(--ui-border);border-radius:7px;padding:12px;gap:15px}
+.cmp-timeline div{display:grid;gap:5px;font-size:var(--ui-label-size);color:var(--ui-secondary);font-variant-numeric:tabular-nums}
+.cmp-timeline div:last-child{text-align:right}
+.cmp-timeline div:after{content:"";height:4px;border-radius:4px;margin-top:4px;background:var(--ui-muted)}
+.cmp-timeline div:last-child:after{background:var(--ui-accent)}
+.cmp-timeline strong{font-size:var(--ui-body-size);color:var(--ui-text)}
+.cmp-pivot{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:var(--ui-label-size);color:var(--ui-accent)}
+.cmp-pivot:before,.cmp-pivot:after{content:"";border-left:1px dashed var(--ui-accent);flex:1}
+.cmp-panels .comparison-form .check-label{align-items:center;font-size:var(--ui-body-size);color:var(--ui-secondary);margin:0}
+.cmp-panels .comparison-form button{grid-column:2;grid-row:3;justify-self:end}
+.cmp-panels .comparison-form .check-label{grid-column:1}
+.cmp-panels .comparison-form input:not([type=checkbox]){background:var(--ui-canvas);color:var(--ui-text);font-weight:400}
+.cmp-panels .comparison-line .comparison-bar{--fill:var(--ui-muted)}
+.cmp-panels .comparison-line.after .comparison-bar{--fill:var(--ui-accent)}
+.cmp-panels .follow-windows{background:var(--ui-canvas);border-color:var(--ui-border)}
+.cmp-panels .follow-windows section+section{border-color:var(--ui-border)}
+.cmp-panels :is(.follow-limits,.follow-unresolved){color:var(--ui-warning)}
+.cmp-panels .follow-record{border-color:var(--ui-border)}
+.cmp-panels #usage-compare-result:not(:empty){margin-top:20px;scroll-margin-top:20px;overflow-wrap:anywhere}
+.cmp-panels .comparison-chart{background:var(--ui-canvas)}
+.cmp-panels .comparison-bar,.cmp-panels .comparison-bar::-webkit-meter-bar{background:var(--ui-raised)}
+.ws-sidebar{overflow-y:auto}
+@media(max-width:850px){
+ .cmp-panels .comparison-form{grid-template-columns:minmax(0,1fr)}
+ .cmp-panels .comparison-form button{grid-column:1;grid-row:auto;justify-self:start}
+ .cmp-timeline{gap:7px;padding:10px}.cmp-modes{gap:14px}
+}
 .history-recovery{border-top:1px solid var(--ui-border);margin-top:16px;padding-top:14px}
 .history-recovery h3{font-size:14px;letter-spacing:-.02em;margin:0 0 6px;color:var(--ui-text)}
 .recovery-current,.recovery-path{overflow-wrap:anywhere;white-space:normal;font-family:var(--mono);font-size:var(--ui-label-size)}
