@@ -82,6 +82,10 @@ def _serve_once(port, browser, lang, dashboard, desktop, profile=None):
     try:
         if desktop:
             open_window()
+            # Start while Electron loads the document instead of waiting for
+            # the first view request and a second round trip from the page.
+            if dashboard is None and server.dashboard.state == 'idle':
+                server.dashboard.refresh()
         handoff = startup_ready(server, None if desktop else opener)
         if opener and not handoff and not desktop:
             opener()

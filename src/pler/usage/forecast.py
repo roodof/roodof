@@ -151,7 +151,11 @@ def outlook(sessions, now, claude=(), scopes=None):
         else:
             full_at = at + timedelta(seconds=(100 - used) / per_second)
             if full_at <= now:
-                row['state'] = 'stale'
+                # The extrapolation expired, not the measured percentage.
+                row['state'] = 'no_pace'
+                row.pop('percent_per_hour', None)
+                row.pop('percent_per_day', None)
+                row.pop('history_days', None)
             else:
                 row.update(full_at=full_at.isoformat(), state='fills_before_reset' if full_at < resets else 'lasts_until_reset')
         rows.append(row)

@@ -2,8 +2,8 @@
 
 Claude Code pipes a JSON description of the session to its status line command. For Pro and Max subscribers it
 holds `rate_limits` (5-hour and 7-day used percentage and reset time), which Claude Code's own logs never record.
-Only those numbers and the time are appended to claude-quota.jsonl in Roodof's cache folder, and only when they
-change; nothing else from the input is kept. It runs on every status refresh, so it imports almost nothing.
+Only those numbers and the time are appended to claude-quota.jsonl in Roodof's cache folder, on change or after
+ten minutes of identical readings; nothing else from the input is kept. It runs on every status refresh, so it imports almost nothing.
 
   pler statusline            what Claude Code runs: reads its JSON on stdin, prints one line
   pler statusline --install  adds itself to Claude Code's settings.json after asking; never replaces another one
@@ -27,6 +27,7 @@ else:  # run by path, as Claude Code's settings call it
     from pler.paths import cache_file
 
 FILE = 'claude-quota.jsonl'
+RECONFIRM_SECONDS = 600
 WINDOWS = (('five_hour', 300), ('seven_day', 10080))
 KEEP_DAYS, PRUNE_BYTES = 35, 1 << 20
 LOCKFILE = 'claude-quota.lock'
@@ -196,7 +197,7 @@ def _prune(path, now):
 
 
 def record(found, folder=None, now=None):
-    """Appends {"at": epoch seconds, "windows": found} unless the last line says the same. Never raises."""
+    """Appends {"at": epoch seconds, "windows": found} on change or periodic reconfirmation. Never raises."""
     found = _windows(found)
     if not found:
         return False
@@ -217,7 +218,8 @@ def record(found, folder=None, now=None):
             if cache_file(FILE, path.parent) != path:
                 return False
             last = _last(path)
-            if isinstance(last, dict) and last.get('windows') == found:
+            if (isinstance(last, dict) and last.get('windows') == found
+                    and _number(last.get('at')) and 0 <= now - last['at'] < RECONFIRM_SECONDS):
                 return False
             if path.exists() and not _prune(path, now):
                 return False

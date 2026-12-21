@@ -220,8 +220,10 @@ class Handler(BaseHTTPRequestHandler):
                     if request.query: raise ValueError(say(lang,'error.query'))
                     # A progress check must not rebuild or serialize the previous report.
                     with self.server.dashboard.lock:
-                        state = self.server.dashboard.state
-                    self._send(200, dict(state=state))
+                        status = dict(state=self.server.dashboard.state)
+                        if status['state'] == 'ready' and self.server.dashboard.sources.get('git_pending'):
+                            status['git_pending'] = True
+                    self._send(200, status)
                     return
                 if request.path=='/api/usage/reconnections':
                     if (set(query)-{'kind','q','offset','lang','source'} or any(len(v)!=1 for v in query.values())

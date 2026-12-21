@@ -1139,31 +1139,30 @@ body:is([data-screen=work],[data-screen=quota],[data-screen=settings]) #usage-em
 .ws-spark-line{fill:none;stroke:var(--ui-agent-claude);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 .ws-spark-area{fill:var(--ui-agent-claude);fill-opacity:.12;stroke:none}
 @media(max-width:1000px){.ws-time-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ws-time-stat:nth-child(2){border-right:0}.ws-time-stat:nth-child(-n+2){border-bottom:1px solid var(--ui-border)}.ws-rhythm{grid-template-columns:1fr}}
-/* Limits (quota-view.jsx): gauge per window with a time track to the reset; notes in Base UI popovers. */
-.ws-quota-gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 12px}
+/* Paired windows per account, with a single scale for remaining quota. */
+.ws-quota-gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 12px}
+@media(max-width:850px){.ws-quota-gauges{grid-template-columns:minmax(0,1fr)}}
 .ws-gauge-card{padding:14px 16px 14px;border:1px solid var(--ui-border);border-radius:7px;background:var(--ui-surface);box-shadow:inset 0 1px 0 var(--ui-highlight)}
 .ws-gauge-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px}
 .ws-gauge-head>div{display:grid;gap:3px}.ws-gauge-agent{display:inline-flex;align-items:center;gap:6px}.ws-gauge-head strong{font:600 var(--ui-body-size)/1.4 var(--body);color:var(--ui-text)}.ws-gauge-head>div>span{font-size:var(--ui-label-size);color:var(--ui-muted)}
 .ws-gauge-state{flex:none;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:2px 7px;border:1px solid var(--ui-border);border-radius:99px;font-size:var(--ui-label-size);line-height:1.5;color:var(--ui-secondary)}
 .ws-gauge-state.warn{color:var(--ui-warning);border-color:var(--ui-warning)}.ws-gauge-state.ok{color:var(--ui-success)}
-.ws-gauge{width:100%;height:150px;margin:2px 0 0}
-.ws-track{margin-top:4px}
-.ws-track-bar{position:relative;height:8px;border-radius:4px;background:var(--ui-raised)}
-.ws-track-fill{position:absolute;left:0;top:0;bottom:0;width:var(--to,100%);background:var(--ui-border-strong);border-radius:4px 0 0 4px}
-.ws-track-blocked{position:absolute;top:0;bottom:0;left:var(--from,100%);right:0;border-radius:0 4px 4px 0;background:repeating-linear-gradient(135deg,var(--ui-warning) 0 4px,transparent 4px 7px);opacity:.75}
-.ws-track-marks{position:relative;display:flex;justify-content:space-between;margin-top:6px;font-size:var(--ui-label-size);color:var(--ui-muted);font-variant-numeric:tabular-nums}
-.ws-track-tick{position:absolute;top:-2px;bottom:-2px;left:var(--at,50%);width:2px;margin-left:-1px;border-radius:1px;background:var(--ui-warning)}
-.ws-gauge-alert{margin-top:8px;font-size:var(--ui-label-size);font-weight:600;color:var(--ui-warning);font-variant-numeric:tabular-nums}
-.ws-gauge-meta{margin-top:10px;font-size:var(--ui-label-size);color:var(--ui-secondary);font-variant-numeric:tabular-nums}
-/* Cards arrive one after another and the time track draws itself once; hovering lifts the border. */
-.ws-gauge-card{transition:border-color .16s ease,background-color .16s ease;animation:ws-card-in .42s cubic-bezier(.22,1,.36,1) both}
-.ws-gauge-card:nth-child(2){animation-delay:70ms}.ws-gauge-card:nth-child(3){animation-delay:140ms}.ws-gauge-card:nth-child(4){animation-delay:210ms}
-.ws-gauge-card:hover{border-color:var(--ui-border-strong);background:var(--ui-raised)}
-.ws-gauge-card:hover .ws-track-bar{background:var(--ui-hover)}
-.ws-track-bar{animation:ws-track-in .8s cubic-bezier(.22,1,.36,1) .25s both}
-@keyframes ws-card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes ws-track-in{from{clip-path:inset(0 100% 0 0 round 4px)}to{clip-path:inset(0 0 0 0 round 4px)}}
-.has-quota-gauges #usage-quota .usage-quota-row{display:none}
+.ws-gauge{display:grid;gap:8px;margin:12px 0}
+.ws-quota-value{display:flex;align-items:baseline;gap:7px;color:var(--ui-secondary)}
+.ws-quota-value strong{font:650 30px/1.2 var(--display);letter-spacing:-.03em;color:var(--ui-text)}
+.ws-reset-time,.ws-quota-value,.ws-gauge-meta{font-variant-numeric:tabular-nums}
+.workspace-redesign .ws-remaining{display:block;width:100%;height:7px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:var(--ui-hover)}
+.ws-remaining::-webkit-progress-bar{background:var(--ui-hover)}
+.ws-remaining::-webkit-progress-value{background:var(--ui-success);border-radius:4px}
+.is-low .ws-remaining::-webkit-progress-value{background:var(--ui-warning)}
+.ws-quota-hint,.ws-gauge-meta,.ws-reset-time,.ws-gauge-alert{margin:4px 0 0;font-size:var(--ui-label-size);line-height:1.55;color:var(--ui-secondary)}
+.ws-reset-time{color:var(--ui-text);font-weight:600}
+.ws-gauge-alert{color:var(--ui-warning)}
+.ws-gauge-meta{color:var(--ui-muted)}
+.ws-quota-details>summary{margin-bottom:10px}
+.workspace-redesign[data-screen=quota] #usage-live{margin:0 0 10px;padding:0;gap:8px 16px}
+.workspace-redesign[data-screen=quota] .usage-filters,.workspace-redesign[data-screen=quota] .wb-scope{display:none}
+.has-quota-gauges #usage-quota .usage-quota-row,.has-quota-gauges #usage-quota:not(:has(.quota-unavailable)){display:none}
 .ws-info-host{display:inline-flex;vertical-align:middle;margin-left:6px}
 .workspace-redesign .ws-info{display:inline-grid;place-items:center;width:22px;height:22px;min-height:0;padding:0;border:1px solid var(--ui-border);border-radius:99px;background:transparent;box-shadow:none;color:var(--ui-muted);cursor:pointer;transition:color 120ms,border-color 120ms,background-color 120ms}
 .workspace-redesign .ws-info:hover,.workspace-redesign .ws-info[data-popup-open]{color:var(--ui-text);border-color:var(--ui-border-strong);background:var(--ui-hover)}
@@ -1440,13 +1439,20 @@ body.workspace-redesign{--body:'Segoe UI Variable Text','Segoe UI',system-ui,san
 .workspace-redesign :is(.first-use-options,.first-use-guidance,.search-recovery-more,#usage-work-details-editor,.work-followups,.wb-work-scope,.ws-coverage,#usage-quality-details,.source-automatic,.source-guidance,.budget-help,.ws-export-options,.session-title-status,.wb-record-fields,.wb-provenance,.work-link-privacy,.usage-reedit details)[open]>summary::before{transform:rotate(45deg)}
 
 /* Limits page: an agent with no quota source gets its own card and the one step that connects it. */
-.ws-gauge-card.is-unlinked{display:flex;flex-direction:column;border-style:dashed}
+.ws-gauge-card.is-unlinked{display:flex;flex-direction:column;border-style:dashed;grid-column:1/-1}
+@media(min-width:1000px){
+  .ws-gauge-card.is-unlinked{display:grid;grid-template-columns:minmax(160px,1fr) 3fr;gap:24px;align-items:center}
+  .ws-gauge-card.is-unlinked .ws-gauge-head{display:grid}
+  .ws-gauge-card.is-unlinked .ws-gauge-state{display:none}
+  .is-unlinked .ws-unlinked-body{padding:0;grid-template-columns:1fr minmax(310px,40%);gap:4px 16px}
+  .ws-unlinked-command{grid-area:1/2/3/3}
+}
 .ws-gauge-card.is-unlinked:hover{background:var(--ui-surface)}
 .ws-unlinked-body{flex:1;display:grid;align-content:center;gap:10px;padding:18px 0 6px}
 .ws-unlinked-body p{margin:0;font-size:var(--ui-label-size);line-height:1.55;color:var(--ui-secondary)}
 .ws-unlinked-body p.is-muted{color:var(--ui-muted)}
 .ws-unlinked-command{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 11px;border:1px solid var(--ui-border);border-radius:7px;background:var(--ui-canvas)}
-.ws-unlinked-command code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.5 var(--mono);color:var(--ui-text);user-select:all}
+.ws-unlinked-command code{flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal;font:500 12px/1.5 var(--mono);color:var(--ui-text);user-select:all}
 .workspace-redesign .ws-unlinked-command button{flex:none;min-height:26px;padding:0 10px;font-size:var(--ui-label-size)}
 .has-unlinked-agent.has-quota-gauges #usage-quota{display:none}
 

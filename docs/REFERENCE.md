@@ -4,7 +4,7 @@
 
 Detailed behaviour, terminal commands and data rules. For a quick overview with screenshots, see the [README](../README.md).
 
-> Use the `roodof` command (`Roodof.cmd` in the portable Windows package). In 0.9.32 the data folder (`%LOCALAPPDATA%\pler`) and environment variables (`PLER_*`) still carry Roodof's earlier internal name; they move to Roodof names in an upcoming release, with your data carried over.
+> In the 0.9.33 candidate, use `roodof` (`Roodof.cmd` in the portable folder). The data folder remains `%LOCALAPPDATA%\pler` and environment variables still use `PLER_*`. The first usage report can open while Git analysis runs. Git counts appear when that analysis completes.
 
 ## Install
 
@@ -84,7 +84,7 @@ Alternatively run Roodof inside WSL and explicitly select Windows log folders th
 
 - **Your situation:** observations from your logs, each with the numbers behind it. For example, how many times more tokens each model call uses in long sessions than in short ones, or that most of the usage sits in a single session.
 - **Quota:** where the 5-hour and weekly quotas of Codex and Claude Code were last, and whether they fill before they reset at the current pace. Claude Code needs the [status line](#claude-code-quota) turned on once.
-- **Quota warning:** a warning at the top of the page when a limit is reached, or at the current pace fills before its reset within an hour (a weekly limit: within a day). **Watch the quota live** makes the open page read the logs again every 5 minutes, never while you type or a dialog is open; each read uses some processor time (on this computer's large history, about 1 s when nothing changed and 10–13 s after an agent wrote). **Desktop notifications** show each new warning once, after the browser allows them. Both choices are remembered by this browser only.
+- **Watch for new readings** checks recent local logs and the Claude status line file every three seconds. Each check also samples up to 32 older logs in rotation. A full discovery runs every five minutes. Checks pause during edits, dialogs and active reads. Use **Read logs again** for an immediate scan. Browser notifications are optional. Warnings cover full windows and forecast exhaustion within one hour (one day for weekly limits).
 - **Totals:** the token mix: new input, read from cache, written to cache, and output. Tokens outside the cache are shown separately, because most agent tokens are the same context read again.
 - **Projects, models, sessions:** sessions are grouped by git repository; sessions in temporary folders form one group.
 - **Find your sessions:** search by project, model or short session code; sort by last activity, start, tokens, or errors and interruptions. Each row has its own code, start and last activity.
@@ -135,7 +135,7 @@ roodof statusline --install
 
 - **What happens:** you see the line that will be added to Claude Code's `settings.json` and are asked to confirm. A backup of the file is made first.
 - **If you already have a status line:** it is left alone, and you are shown how your own script can pass the data to Roodof.
-- **Afterwards:** Claude Code's status line shows something like `ctx 37% · 5h 24% · week 41%`. Roodof keeps only the quota percentages and reset times, when they change, in its cache folder; no conversation, folder or session information.
+- **Afterwards:** Claude Code's status line shows something like `ctx 37% · 5h 24% · week 41%`. Roodof keeps only the quota percentages and reset times, on change or when the same values arrive again at least ten minutes later, in its cache folder; no conversation, folder or session information.
 - **On the page:** the Claude Code quota appears with the same "when does it fill" forecast as Codex.
 - **To undo:** `roodof statusline --remove`
 
@@ -181,7 +181,7 @@ Removing Roodof does not automatically delete this private data folder. Close Ro
 
 Quota histories from several contributing selected source groups are kept separate by withholding the combined meter and forecast. Codex `sessions` and `archived_sessions` under one home remain one group. Choose a single local agent home/source group when you need its meter; no provider account IDs are collected. Compatible samples within one group still do not prove one account. Switching accounts inside the same log home remains outside verified account coverage.
 
-The page shows a dated snapshot. Roodof withholds forecasts from samples older than 30 minutes for short windows and 24 hours for day-long or weekly windows. These are Roodof's conservative freshness limits, not provider rules. An elapsed reset or a forecast deadline that has already passed makes the current level unknown. An open page updates those labels from its clock without fetching an account; it reads the logs again only on **Read logs again** or with **Watch the quota live**.
+The bar shows the remaining percentage from a local reading. Short windows expire after 30 minutes and windows of a day or longer after 24 hours. An elapsed reset, conflicting sources or a missing reset time hides the current percentage. A missed forecast deadline removes the forecast only. A new token record without quota fields cannot renew a reading. The clock updates labels every 30 seconds. Roodof never polls a provider account for quota.
 
 Claude Code and Codex files that cannot be fully read are counted. Valid rows are retained when a file contains broken JSON, invalid record identities or an unfinished last line; the totals are marked as potentially incomplete. The warning persists when either agent's file is served from cache. A directory with no records is distinguished from an incomplete read. Malformed quota numbers are discarded. A file count is discovery coverage; it is not proof that every transcript line was valid or that every agent version is supported.
 

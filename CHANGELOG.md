@@ -1,3 +1,10 @@
+# Roodof 0.9.33 — Faster first reports and clearer account limits
+
+- Show usage and account limits before the first Git history analysis completes. Check Windows file identities in bounded batches and reuse evidence across archived Codex copies.
+- Show remaining quota, reset time and reading time. An expired estimate no longer invalidates a current reading. Claude Code can reconfirm unchanged limits every ten minutes when its status line supplies them.
+- Watch the Claude quota journal and rotate checks through older local logs. Retry failed live scans with a delay.
+- Keep the existing data folder, archive format and saved preferences. Update from Settings → General → Updates.
+
 # Roodof 0.9.32 — Compare workflow changes
 
 - Compare seven days before and after a change in instructions, tools or workflow. See tokens per response alongside tokens per session for the same project, agent and model.

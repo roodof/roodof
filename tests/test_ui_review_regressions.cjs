@@ -6,30 +6,32 @@ const path=require('node:path');
 const frontend=name=>fs.readFileSync(path.join(__dirname,'../frontend',name),'utf8');
 const quota=frontend('quota-view.jsx');
 function quotaContext(){
- const words={limit:'limit',reset:'Reset; waiting',stale:'Sample is old',historical:'Reset time unknown',ambiguous:'Samples disagree',full:'Full',lasts:'Lasts',fills:'Fills',used:'used',gaugeLabel:(a,w,v)=>`${a} ${w}: ${v}%`};
- const el=(tag,cls,text)=>({tag,cls,text,attrs:{},children:[],append(...nodes){this.children.push(...nodes);},setAttribute(k,v){this.attrs[k]=v;}});
- const c={words,el,lang:'en-US'};vm.createContext(c);
+ const words={limit:'limit',reset:'Reset; waiting',stale:'Awaiting a reading',left:'left',historical:'Reset time unknown',ambiguous:'Samples disagree',full:'Full',lasts:'Lasts',fills:'Fills',used:'used',gaugeLabel:(a,w,v)=>`${a} ${w}: ${v}%`};
+ const el=(tag,cls,text)=>({tag,cls,text,attrs:{},classList:{toggle(){}},children:[],append(...nodes){this.children.push(...nodes);},setAttribute(k,v){this.attrs[k]=v;},getAttribute(k){return this.attrs[k];}});
+ const c={words,el,lang:'en-US',percent:new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:1})};vm.createContext(c);
  vm.runInContext(quota.slice(quota.indexOf('function stateText('),quota.indexOf('\n  function paint(')),c);return c;
 }
 test('expired, stale and conflicting quota samples never become a current percentage or full warning',()=>{
  const c=quotaContext();for(const state of ['reset','stale','historical','ambiguous']){
   c.row={state,used_percent:100,agent:'codex',window_minutes:300};
   const result=vm.runInContext('card(row)',c);
-  assert.equal(result.used,null,state);assert.equal(result.tone,'muted',state);
-  assert.ok(!result.gauge.attrs['aria-label'].includes('100%'),state);
+  assert.equal(result.known,false,state);assert.equal(result.box.children[1].children.some(child=>child.tag==='progress'),false,state);
+  assert.ok(!result.box.children[1].attrs['aria-label'].includes('100%'),state);
  }
 });
-test('valid full and no-pace samples still show their recorded percentage',()=>{
+test('valid full and no-pace samples show the complement of the recorded usage',()=>{
  const c=quotaContext();for(const [state,used] of [['full',100],['no_pace',71]]){
-  c.row={state,used_percent:used,agent:'codex',window_minutes:300};assert.equal(vm.runInContext('card(row).used',c),used);
+  c.row={state,used_percent:used,agent:'codex',window_minutes:300};const result=vm.runInContext('card(row)',c);
+  assert.equal(result.box.children[1].children[1].value,100-used);
+  assert.ok(result.box.children[1].attrs['aria-label'].includes((100-used)+'% left'));
  }
 });
 test('a formerly full sample becomes unknown as soon as its reset expires',()=>{
  const c=quotaContext(),app=fs.readFileSync(path.join(__dirname,'../src/pler/web/app.js'),'utf8');
  vm.runInContext(app.slice(app.indexOf('function quotaWindowNow('),app.indexOf('// Live quota warning:')),c);
  c.row={state:'full',used_percent:100,agent:'codex',window_minutes:300,at:'2026-11-07T12:00:00Z',resets_at:'2026-11-07T12:10:00Z'};
- assert.equal(vm.runInContext("card(quotaWindowNow(row,Date.parse('2026-11-07T12:09:00Z'))).used",c),100);
- assert.equal(vm.runInContext("card(quotaWindowNow(row,Date.parse('2026-11-07T12:10:00Z'))).used",c),null);
+ assert.equal(vm.runInContext("card(quotaWindowNow(row,Date.parse('2026-11-07T12:09:00Z'))).known",c),true);
+ assert.equal(vm.runInContext("card(quotaWindowNow(row,Date.parse('2026-11-07T12:10:00Z'))).known",c),false);
 });
 function group(data){
  const s=frontend('usage-time.js'),c={data};vm.createContext(c);

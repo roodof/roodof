@@ -121,6 +121,24 @@ def _volume(path, known):
 
 def sample(paths):
     """Two-sided source signatures. Never probe network/WSL paths for local file IDs."""
+    if os.name == 'nt' and isinstance(paths, (tuple, list)) and len(paths) >= 96:
+        # Windows checks each ancestor for junctions. Overlap those metadata
+        # reads without sharing validation results across paths or passes.
+        from concurrent.futures import ThreadPoolExecutor
+        from contextvars import copy_context
+        result = {}
+        with ThreadPoolExecutor(max_workers=4, thread_name_prefix='log-identity') as pool:
+            for start in range(0, len(paths), 128):
+                checkpoint()
+                jobs = [pool.submit(copy_context().run, _sample_batch, paths[i:i+32])
+                        for i in range(start, min(start+128, len(paths)), 32)]
+                for job in jobs:
+                    result.update(job.result())
+        return result
+    return _sample_batch(paths)
+
+
+def _sample_batch(paths):
     result, volumes, folder_volumes = {}, {}, {}
     for name in paths:
         checkpoint()

@@ -380,6 +380,7 @@ class Archive:
         self.live={}
         self.used={}
         self.observed={}
+        self._observed_ids={}
         self.signatures={}
         self.errors=0
         self.evicted=0
@@ -478,6 +479,7 @@ class Archive:
             entry=dict(agent=agent,source=source,root=root,reader_key=self.keys[agent],last_seen=self.now,
                        rows=clean,checksum=_measured(clean),incomplete=False)
         self.observed[identity]=entry
+        self._observed_ids.pop(agent, None)
         self.used[(agent,source)]=dict(state='live',deleted=False,old=False,unverified=False)
         if (agent,source) in self.signatures:
             try:
@@ -520,15 +522,18 @@ class Archive:
         Withhold only their unidentifiable quantities in an overlapping native session. Keep dates,
         headers and stable-ID evidence, and make the lost coverage explicit rather than count twice.
         """
-        identities=set()
-        for value in self.observed.values():
-            if value['agent']!=agent: continue
-            for row in value['rows']:
-                if agent=='claude-code':
-                    if _text(row.get('sessionId'),512): identities.add(row['sessionId'])
-                elif row.get('type')=='session_meta':
-                    payload=row.get('payload',{})
-                    identities.update(payload[name] for name in ('session_id','id') if _text(payload.get(name),512))
+        identities = self._observed_ids.get(agent)
+        if identities is None:
+            identities = set()
+            for value in self.observed.values():
+                if value['agent']!=agent: continue
+                for row in value['rows']:
+                    if agent=='claude-code':
+                        if _text(row.get('sessionId'),512): identities.add(row['sessionId'])
+                    elif row.get('type')=='session_meta':
+                        payload=row.get('payload',{})
+                        identities.update(payload[name] for name in ('session_id','id') if _text(payload.get(name),512))
+            self._observed_ids[agent] = identities
         own={row.get('sessionId') for row in rows} if agent=='claude-code' else set()
         if agent=='codex':
             own={row['payload'].get('session_id') or row['payload'].get('id') for row in rows if row.get('type')=='session_meta'}

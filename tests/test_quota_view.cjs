@@ -12,7 +12,11 @@ test('fresh snapshot remains usable and is never mutated',()=>{const input={...b
 test('a tab left open ages without a fetch or log read',()=>{assert.equal(read(base,now+21*60000).state,'stale');});
 test('reset takes precedence over an old full sample',()=>{assert.equal(read({...base,state:'full',used_percent:100},Date.parse(base.resets_at)).state,'reset');});
 test('legacy percentage without a reset time is only historical',()=>{const {resets_at,...legacy}=base;assert.equal(read(legacy).state,'historical');});
-test('past deadlines are never displayed as future forecasts',()=>{assert.equal(read({...base,state:'fills_before_reset',full_at:'2026-10-26T11:55:00Z'}).state,'stale');});
+test('an expired forecast does not invalidate a fresh measurement',()=>{
+  const value=read({...base,state:'fills_before_reset',percent_per_hour:45,full_at:'2026-10-26T11:55:00Z'});
+  assert.equal(value.state,'no_pace');assert.equal(value.used_percent,30);
+  assert.equal(value.full_at,undefined);assert.equal(value.percent_per_hour,undefined);
+});
 test('weekly samples have a separate age policy',()=>{const row={...base,window_minutes:10080,max_age_seconds:86400,resets_at:'2026-11-01T12:00:00Z'};assert.equal(read(row,now+23*3600000).state,'no_pace');assert.equal(read(row,now+25*3600000).state,'stale');});
 test('a logged plan change is stated after every outlook text, ambiguous ones included',()=>{
   const from=source.indexOf('function usageOutlookText('),to=source.indexOf('const planNames=',from);

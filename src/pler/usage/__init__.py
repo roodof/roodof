@@ -32,6 +32,15 @@ from ..reporting import provenance,quality
 AGENTS = {'claude-code': 'Claude Code', 'codex': 'Codex'}
 
 
+# 0.9.33 changes I/O batches and merging, not extracted rows. Reuse 0.9.32
+# projections on upgrade (shipped Windows and LF source builds respectively).
+# An exact source fingerprint is required. Any further reader edit is a miss.
+_COMPATIBLE_PROJECTIONS = {
+    '94bb8376fd5794a5': '1425c818097d27e2', '8fe0141447c0bcbb': '1b0e74bfeaf09931',
+    '08aac69dcb07c8ec': 'f4b0bf9c6a7883aa', 'a3249dda0d27d004': '35a98963784ab403',
+}
+
+
 class Rescan:
     """scan() for a long-running page. A refresh whose inputs are all unchanged returns the previous sessions
     instead of merging every log again: the same found log files (path, size, modification time, file
@@ -43,6 +52,8 @@ class Rescan:
     def __init__(self):
         self.kept = None
         self._watched = ()
+        self._older = ()
+        self._cursor = 0
         self._directories = ()
 
     @staticmethod
@@ -57,6 +68,14 @@ class Rescan:
         """Bounded hint only. The normal scan remains authoritative for discovery."""
         if any(self._signature(path) != saved for path, saved in self._watched):
             return True
+        # A long-running agent can resume an older conversation. Check a
+        # rotating batch as well as the hot set, without walking all sources.
+        start = self._cursor
+        if self._older:
+            batch = self._older[start:start+32]
+            self._cursor = (start + len(batch)) % len(self._older)
+            if any(self._signature(path) != saved for path, saved in batch):
+                return True
         for path, stamp in self._directories:
             current = self._signature(path)
             if (current[1] if current else None) != stamp:
@@ -107,10 +126,10 @@ class Rescan:
     def keep(self, inputs, sessions, details):
         self.kept = (inputs, self.own_files(), time.monotonic(), sessions, details)
 
-    def _watch_recent(self, inputs, *manifests):
+    def _watch_recent(self, inputs, *manifests, statusline=True):
         # Never wake WSL or probe UNC roots on the fast timer. Keep the original
         # pre-read signatures so an append during a slow scan isn't missed.
-        local = (row for row in inputs[1] if len(row) == 4 and not network(row[0]))
+        local = [row for row in inputs[1] if len(row) == 4 and not network(row[0])]
         recent = heapq.nlargest(32, local, key=lambda row: row[2])
         watched = {row[0]: row[1:] for row in recent}
         directories = {}
@@ -131,6 +150,15 @@ class Rescan:
             if parent and parent not in directories:
                 info = self._signature(parent)
                 directories[parent] = info[1] if info else None
+        self._older = tuple((row[0], row[1:]) for row in local if row[0] not in watched)
+        if self._cursor >= len(self._older):
+            self._cursor = 0
+        if statusline:
+            from ..paths import cache_file
+            from ..statusline import FILE
+            journal = cache_file(FILE)
+            if journal is not None:
+                watched[str(journal)] = self._signature(journal)
         self._watched = tuple(watched.items())
         self._directories = tuple(directories.items())
 
@@ -160,12 +188,14 @@ def scan(claude_folders=None, codex_folders=None, retain=False, memo=None):
                              extra=[r['path'] for r in extra if r['agent']=='codex'])
     codex_key=version(codex,records,zstd,unzstd,xxh64,accounting,reconcile,edit_paths,period_usage,archive_rules,input_limits,checks,cache_rules)
     claude_key=version(claude_code,records,accounting,edit_paths,period_usage,archive_rules,input_limits,checks,cache_rules)
+    codex_key = _COMPATIBLE_PROJECTIONS.get(codex_key, codex_key)
+    claude_key = _COMPATIBLE_PROJECTIONS.get(claude_key, claude_key)
     if memo is not None:
         inputs=memo.inputs([*claude_files,*codex_files],skipped,
                            (codex_key,claude_key,claude_folders,codex_folders,retain,len(claude_files)))
         # Capture before parsing so new logs arriving mid-scan trigger another
         # check. Refresh directory timestamps even on a memo hit, not its TTL.
-        memo._watch_recent(inputs,claude_manifest,codex_manifest)
+        memo._watch_recent(inputs,claude_manifest,codex_manifest,statusline=claude_folders is None)
         reused=memo.reuse(inputs)
         if reused is not None:
             sessions,details=reused

@@ -9,7 +9,7 @@ Claude Code ve Codex'in ne kullandığını, bilgisayarındaki kendi kayıtları
 **[Ücretsiz Windows betasını indir](https://roodof.com/tr/)** · hesap ve kayıt gerekmez
 
 ![Örnek verili Roodof Kullanım ekranı: Claude Code ve Codex için günlük token, seçilen gün için projeye göre token](docs/screenshots/usage.jpg)
-<sub>Tüm ekran görüntülerinde uydurma örnek veri var. Roodof senin bilgisayarındaki Claude Code ve Codex kayıtlarını okur. Görüntüler İngilizce arayüzden; uygulama Türkçe de kullanılabilir.</sub>
+<sub>Tüm ekran görüntülerinde uydurma örnek veri var. Roodof senin bilgisayarındaki Claude Code ve Codex kayıtlarını okur. Ekran görüntülerinde Türkçe ve İngilizce arayüzlerden örnekler yer alır.</sub>
 
 **Neler gösterir**
 
@@ -27,7 +27,9 @@ Claude Code ve Codex'in ne kullandığını, bilgisayarındaki kendi kayıtları
 
 ## Windows'ta başlarken
 
-1. **[Roodof-Setup-0.9.32.exe](https://roodof.com/downloads/Roodof-Setup-0.9.32.exe)** dosyasını indir. Yalnız senin kullanıcı hesabına kurulur: yönetici izni ve ayrı Python kurulumu gerekmez.
+> **Roodof kullanıyorsan** 0.9.33 güncellemesini **Ayarlar → Genel → Güncellemeler** bölümünden kontrol et. Git geçmişi incelenirken kullanım ve hesap kotaları açılır.
+
+1. **[Roodof-Setup-0.9.33.exe](https://roodof.com/downloads/Roodof-Setup-0.9.33.exe)** dosyasını indir. Yalnız senin kullanıcı hesabına kurulur: yönetici izni ve ayrı Python kurulumu gerekmez.
 2. Kurulum dosyası henüz kod imzalı değil, bu yüzden Windows SmartScreen uyarı gösterebilir. İndirmeye güveniyorsan **Ek bilgi → Yine de çalıştır** seç. Dosya boyutları ve SHA-256 değerleri [roodof.com](https://roodof.com/tr/) sayfasında.
 3. Roodof'u Başlat'tan veya masaüstü kısayolundan aç ve **Oturumlarını gör** seç. Bir şey görünmezse filtreleri genişlet ya da **Kayıt klasörü ekle** ile başka bir klasör seç (örneğin çalışan bir WSL dağıtımı).
 
@@ -53,11 +55,13 @@ Herhangi bir oturumu açıp girdi, önbellek ve çıktı tokenlarını ve API fi
 
 Proje, model veya oturum koduyla ara. Son etkinliğe, başlangıca, tokena ya da hata ve kesintilere göre sırala.
 
-### Hesap limitleri
+### Hesap kotaları
 
-![Kota durumu ve plan fiyatlarıyla karşılaştırılan kayıtlı kullanımla hesap limitleri](docs/screenshots/account-limits.jpg)
+![0.9.33 demosunda kalan kota, yenilenme saati ve son ölçüm](docs/screenshots/limits-033-tr.png)
 
-5 saatlik ve haftalık kotanın en son nerede olduğunu ve mevcut hızla sıfırlanmadan dolup dolmayacağını gösterir. Codex kotasını kayıtlarına yazar. Claude Code yazmaz; kaydetmek için terminalde bir kez `roodof statusline --install` çalıştır. Bu, Pro ve Max planlarında terminaldeki Claude Code ile çalışır. Kayıtlı kullanımın API liste fiyatını planının aylık fiyatıyla da karşılaştırabilirsin.
+0.9.33’te çubuklar **kalan kotayı** gösterir. Her kartta yenilenme saatini ve son ölçüm zamanını görebilirsin. Tahmini dolum saati geçerse yalnızca tahmin kalkar. Kota yenilendiğinde veya ölçüm eskidiğinde Roodof yeni veri bekler.
+
+Bir kez kontrol etmek için **Kayıtları yenile**, uygulama açıkken takip etmek için **Yeni ölçümleri izle** seçeneğini kullan. Codex kota değerlerini yerel kayıtlara yazar. Claude Code için terminalde bir kez `roodof statusline --install` çalıştır. Token tüketimi tek başına kalan kotayı göstermez. Fiyat karşılaştırmasını **Planlar ve token dağılımı** altında bulabilirsin.
 
 ### Çalışmalarım ve kayıt incelemesi
 

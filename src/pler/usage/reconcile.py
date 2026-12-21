@@ -116,6 +116,14 @@ def _budget_evidence(rows):
 def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
     sessions,streams,issues,projects = {},[],[],defaultdict(set)
     live_streams=[]
+    # Archived copies can outnumber live logs. Build each proof once per scan,
+    # extending the list if an unreadable live file fell back to the archive.
+    proofs = []
+    def covered(rows):
+        while len(proofs) < len(live_streams):
+            input_limits.checkpoint()
+            proofs.append(_evidence(live_streams[len(proofs)][2]))
+        return _superseded(rows, proofs)
     parents,threads,compactions,activity = defaultdict(list),defaultdict(set),set(),set()
     responses,events,checkpoints,locations = defaultdict(list),defaultdict(list),defaultdict(list),defaultdict(list)
     related = {}
@@ -145,6 +153,7 @@ def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
             session.issues.add('shared_attribution')
     if access is not None: access.read_phase()
     live=discovery.unique(paths)
+    live_paths = {str(value) for value in live}
     replay=archive.replay('codex') if archive is not None else []
     for original in live+discovery.unique(replay):
         input_limits.checkpoint()
@@ -153,7 +162,7 @@ def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
             note_file_issue(issues,original,'ReadLimitExceeded');continue
         admitted=False
         path=original
-        archived=str(original) not in {str(value) for value in live}
+        archived=str(original) not in live_paths
         rows=archive.rows('codex',path) if archived else None
         if not archived:
             path=discovery.local(path,issues,access)
@@ -184,7 +193,7 @@ def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
         except input_limits.ReadLimitExceeded:
             note_file_issue(issues,path,'ReadLimitExceeded');continue
         if (archived and archive is not None and archive.old('codex',path)
-                and _superseded(rows,[_evidence(r) for _,_,r in live_streams])):
+                and covered(rows)):
             # A live file carries everything this older reader's archive copy says: counting it adds nothing, and
             # its reader version must not mark the session. (A current reader's copy stays: it shows the mixed
             # provenance and counts once.) Its path still takes part in choosing the session's source, so the
@@ -264,6 +273,7 @@ def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
         if all(state in ('records','quiet') or state=='inherited' and versions and versions<=recorded
                for state,versions in states):
             explained.add(identity)
+    seen_quota = defaultdict(set)
     # First collect all response owners. Copied anonymous events are compared only within related histories.
     for path,session,rows in streams:
         model=None
@@ -313,7 +323,9 @@ def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
                     if moment and used is not None and type(minutes) is int and minutes>0:
                         # The logged plan travels with each sample: a change bounds which samples describe one limit.
                         sample=(moment,minutes,used,timestamp(window.get('resets_at')),plan)
-                        if sample not in session.quota: session.quota.append(sample)
+                        if sample not in seen_quota[session.session_id]:
+                            seen_quota[session.session_id].add(sample)
+                            session.quota.append(sample)
     for candidates in responses.values():
         ids=sorted({c['session'].session_id for c in candidates})
         for identity in ids[1:]: join(ids[0],identity)
