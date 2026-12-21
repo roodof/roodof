@@ -4,7 +4,13 @@
 
 Ayrıntılı davranış, terminal komutları ve veri kuralları. Ekran görüntülü kısa tanıtım için [README](../README.tr.md).
 
-> 0.9.33 adayında `roodof` komutunu kullan. Taşınabilir pakette karşılığı `Roodof.cmd` dosyasıdır. Veri klasörü `%LOCALAPPDATA%\pler`, ortam değişkenleri `PLER_*` olarak kalır. İlk kullanım raporu Git incelemesi devam ederken açılabilir. İnceleme bitince Git sonuçları eklenir.
+> 0.9.34 adayında `roodof` komutunu kullan. Taşınabilir pakette karşılığı `Roodof.cmd` dosyasıdır. Veri klasörü `%LOCALAPPDATA%\pler`, ortam değişkenleri `PLER_*` olarak kalır. İlk kullanım raporu Git incelemesi devam ederken açılabilir. İnceleme bitince Git sonuçları eklenir.
+
+## Masaüstü ve güncelleme hataları
+
+Aynı kurulumu aynı Windows oturumunda yeniden açarsan mevcut pencere öne gelir. Küçültülmüş pencere geri yüklenir. Bu işlem açık formu, filtreleri veya seçili veri klasörünü değiştirmez. Terminal raporları ayrı çalışır.
+
+Güncelleme yarıda kalırsa uyarıda hatanın nedeni ve sonraki adım görünür. Yeniden başlatma sonrası hata penceresi mevcut ve denenen sürümü gösterir. Kurulum kullanımdaysa diğer Roodof pencerelerini kapat ve **Yeniden kontrol et** seçeneğini kullan. Güncellemeyi indirmek için ayrıca onay vermen gerekir.
 
 ## Kurulum
 

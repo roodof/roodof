@@ -47,7 +47,15 @@ class Window:
     def _ready(self, server):
         deadline = time.monotonic() + 30
         while self.process.poll() is None and time.monotonic() < deadline:
-            if (self.control / 'ready').is_file():
+            ready = self.control / 'ready'
+            if ready.is_file():
+                if getattr(server, 'desktop_instance', None) is not None:
+                    try:
+                        hwnd = int(ready.read_text(encoding='ascii'))
+                        if 0 < hwnd < 2**32:
+                            server.desktop_instance.publish(self.process.pid, hwnd)
+                    except (OSError, ValueError):
+                        pass  # The window may have closed during startup.
                 server.desktop_ready.set()
                 return
             time.sleep(.1)

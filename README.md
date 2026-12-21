@@ -27,6 +27,8 @@ See what Claude Code and Codex used, from their own logs on your computer: token
 
 ## Windows quick start
 
+**0.9.34 local build** · Opening the same Windows installation again brings its window forward. If an update fails, Roodof explains the cause and how to retry. The public download below is still 0.9.33.
+
 > **Already using Roodof?** Open **Settings → General → Updates** to check for 0.9.33. Usage and account limits appear while Git history loads.
 
 1. Download **[Roodof-Setup-0.9.33.exe](https://roodof.com/downloads/Roodof-Setup-0.9.33.exe)**. It installs for your user only: no administrator rights and no separate Python needed.

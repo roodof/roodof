@@ -139,7 +139,12 @@ async function open(value) {
   await window.loadURL(first.href);
   const budgetNotifications = require('./budget-notifications.cjs').start({ startup, Notification, window, icon });
   window.once('closed', () => budgetNotifications.close());
-  fs.writeFileSync(path.join(control, 'ready'), '1');
+  // Publish only the native window ID. The launcher can then restore this
+  // window on a second click without starting another server or Electron.
+  const hwnd = process.platform === 'win32' ? window.getNativeWindowHandle().readUInt32LE(0) : 0;
+  const marker = path.join(control, 'ready.tmp');
+  fs.writeFileSync(marker, String(hwnd));
+  fs.renameSync(marker, path.join(control, 'ready'));
   clearTimeout(timeout);
 }
 

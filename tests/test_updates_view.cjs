@@ -1,14 +1,14 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const code=fs.readFileSync(path.join(__dirname,'../src/pler/web/updates.js'),'utf8');
-function page({lang='en',enabled=true,state='idle',draft=''}={}){
+function page({lang='en',enabled=true,state='idle',draft='',initial={}}={}){
   const elements={},calls=[],posts=[],timers=[];
   for(const id of ['dialog','open','title','version','status','notes','size','progress','check','install','later','close','auto-label','auto','privacy']){
     elements['usage-update-'+id]={textContent:'',hidden:false,disabled:false,open:false,events:{},attributes:{},
       addEventListener(type,fn){this.events[type]=fn;},setAttribute(k,v){this.attributes[k]=v;},showModal(){this.open=true;},close(){this.open=false;},focus(){this.focused=true;}};
   }
   const snapshot={supported:true,state,error:null,current_version:'0.2.31',available_version:state==='available'?'0.2.32':null,
-    size:5000000,received:0,notes:{en:'A useful update',tr:'Yararlı güncelleme'},automatic:false,installable:state==='available'};
+    size:5000000,received:0,notes:{en:'A useful update',tr:'Yararlı güncelleme'},automatic:false,installable:state==='available',...initial};
   const context={document:{documentElement:{lang},querySelector:()=>({getAttribute:()=>enabled?'1':'0'}),getElementById:id=>elements[id]},
     api:async route=>{calls.push(route);return {...snapshot};},post:async(route,body)=>{posts.push([route,body]);return {...snapshot,state:route.endsWith('/install')?'downloading':route.endsWith('/check')?'checking':state,automatic:body.automatic??false};},
     workState:{createDraft:draft,renameDrafts:{},detailDrafts:{}},followState:{drafts:{}},usageState:{data:{work_items:{items:[]}}},
@@ -57,4 +57,37 @@ test('release notes remain text and incompatible formats have no install action'
   const p=page({state:'manual_required'});p.snapshot.notes.en='<img src=x onerror=alert(1)>';await settled();
   assert.equal(p.elements['usage-update-install'].hidden,true);assert.match(p.elements['usage-update-notes'].textContent,/<img/);
   assert.match(p.elements['usage-update-status'].textContent,/will not install/);
+});
+test('failed restart shows the attempted version and cause once, with a manual retry',async()=>{
+  for(const [lang,code,result,hint] of [
+    ['tr','application_busy','unchanged',/Diğer Roodof pencerelerini kapat/],
+    ['en','startup_failed','rolled_back',/previous version/],
+    ['tr','shutdown_timeout','unchanged',/zamanında kapanmadı/],
+    ['en','backup_failed','unchanged',/backup/],
+  ]){
+    const p=page({lang,state:'error',initial:{error:code,last_result:result,failed_version:'0.2.32',automatic:true}});
+    await settled();
+    const el=p.elements;
+    assert.equal(el['usage-update-dialog'].open,true);
+    assert.match(el['usage-update-version'].textContent,/0\.2\.31.*0\.2\.32/);
+    assert.match(el['usage-update-status'].textContent,hint);
+    assert.equal(el['usage-update-install'].hidden,true);
+    assert.equal(p.posts.length,0);
+    el['usage-update-later'].events.click();
+    el['usage-update-auto'].events.change({target:{checked:false}});
+    await settled();
+    assert.equal(el['usage-update-dialog'].open,false);
+    el['usage-update-open'].events.click();
+    el['usage-update-check'].events.click();
+    await settled();
+    assert.equal(p.posts.at(-1)[0],'/api/updates/check');
+  }
+});
+test('activation polls until a failed handoff has a concrete reason',async()=>{
+  const p=page({state:'activating'});await settled();
+  assert.equal(p.elements['usage-update-dialog'].open,false);
+  Object.assign(p.snapshot,{state:'error',last_result:'unchanged',failed_version:'0.2.32',error:'application_busy'});
+  await p.timers.shift()();
+  assert.equal(p.elements['usage-update-dialog'].open,true);
+  assert.match(p.elements['usage-update-status'].textContent,/Close other Roodof windows/);
 });

@@ -11,7 +11,7 @@ import time
 
 from . import __version__,update_crypto
 from .updates import (COMPATIBILITY,ORIGIN,UpdateError,decoded,local,read_small,version,verified,trusted_keys,write_json,
-                      pointer,selected_root,write_pointer,write_pending,handoff_stage)
+                      pointer,selected_root,write_pointer,write_pending,failure_details,update_guard)
 
 
 def probe(stage,expected):
@@ -64,6 +64,25 @@ def start(root,stage,p,result):
                             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
 
 
+def finish_activation(manager,stage,plan,outcome):
+    """Report the committed attempt before a new automatic check can replace it."""
+    with manager.lock:
+        if manager.closed:
+            return False
+        if outcome=='updated' and plan.get('version')==manager.current:
+            manager.last_result='updated'
+            manager.error=manager.failed_version=None
+            manager.state='idle'
+            return True
+        target=plan.get('version')
+        result,code=failure_details(stage,target)
+        manager.last_result=result or 'rolled_back'
+        manager.failed_version=target if result else None
+        manager.error=code or 'switch_failed'
+        manager.state='error'
+        return False
+
+
 def startup_ready(server,open_browser=None):
     """Write only to the validated updater's existing private staging directory."""
     value=os.environ.pop('PLER_UPDATE_STAGE',None);nonce=os.environ.pop('PLER_UPDATE_NONCE',None)
@@ -76,16 +95,19 @@ def startup_ready(server,open_browser=None):
                 or selected_root(root)!=Path(__file__).absolute().parents[2] or len(nonce)!=48):return False
         server.updates.state='activating'
         write_json(stage/'started.json',dict(nonce=nonce,version=__version__,origin=server.origin,token=server.token,result=result))
-        server.updates.last_result=result
         def activate():
             deadline=time.monotonic()+30
             while time.monotonic()<deadline:
                 try:
                     if decoded(read_small(stage/'activated.json'))==dict(nonce=nonce,active=True):
-                        server.updates.lease=update_crypto.InstallationLease(root)
-                        server.updates.state='idle'
+                        with server.updates.lock:
+                            if server.updates.closed:return
+                            server.updates.lease=update_crypto.InstallationLease(root)
+                            success=finish_activation(server.updates,stage,p,result)
                         if open_browser:open_browser()
-                        if server.updates.automatic:server.updates.check()
+                        if success and server.updates.automatic:
+                            try:server.updates.check()
+                            except (ValueError,UpdateError):pass
                         return
                 except (OSError,UpdateError,ValueError):pass
                 time.sleep(.1)
@@ -120,6 +142,15 @@ def healthy(stage,p,child,timeout=20):
     return False
 
 
+def acquire_switch_lease(root):
+    deadline=time.monotonic()+3
+    while True:
+        try:return update_crypto.InstallationLease(root,exclusive=True)
+        except ValueError:
+            if time.monotonic()>=deadline:raise UpdateError('application_busy')
+            time.sleep(.1)
+
+
 def perform(stage):
     stage=local(stage);p=decoded(read_small(stage/'plan.json'));root=local(p['root']);data=local(p['data'])
     if (p.get('format')!=1 or stage.parent!=root.parent or not stage.name.startswith('.pler-update-')
@@ -130,7 +161,7 @@ def perform(stage):
     if payload['version']!=p['version'] or payload['compatibility']!=COMPATIBILITY or version(p['version'])<=version(p['current']):
         raise UpdateError('preflight')
     if hashlib.sha256((stage/'package.zip').read_bytes()).hexdigest()!=payload['sha256']:raise UpdateError('package_hash')
-    guard=root.parent/('.pler-update-'+hashlib.sha256(str(root).casefold().encode()).hexdigest()[:20]+'.lock')
+    guard=update_guard(root)
     if read_small(guard,32)!=str(p['parent_pid']).encode('ascii'):raise UpdateError('preflight')
     handles=[];switched=False;child=None;committed=False;lease=None
     candidate=stage/'candidate';installed=local(root/'.pler-versions'/p['version']);journal=local(root/'.pler-pending')
@@ -148,9 +179,10 @@ def perform(stage):
             time.sleep(.1)
         else:raise UpdateError('cancelled')
         for kernel,handle in handles:
-            if kernel.WaitForSingleObject(handle,30000)!=0:raise UpdateError('application_busy')
-        try:lease=update_crypto.InstallationLease(root,exclusive=True)
-        except ValueError:raise UpdateError('application_busy')
+            if kernel.WaitForSingleObject(handle,30000)!=0:raise UpdateError('shutdown_timeout')
+        # A second shortcut click briefly owns a shared launcher handle even
+        # when its desktop request is forwarded. Give it time to exit.
+        lease=acquire_switch_lease(root)
         if read_small(guard,32)!=str(p['parent_pid']).encode('ascii') or pointer(root)!=p['old_pointer']:raise UpdateError('application_busy')
         # The root launcher/runtime is never renamed or overwritten. Only a small pointer changes.
         installed.parent.mkdir(exist_ok=True)
@@ -179,10 +211,14 @@ def perform(stage):
             journal.unlink(missing_ok=True)
             if lease:lease.close();lease=None
             child=start(root,stage,dict(p,version=p['current']),'rolled_back')
-        if child and committed:
-            write_json(stage/'activated.json',dict(nonce=p['nonce'],active=True))
-        write_json(stage/'result.json',dict(ok=False,version=p['version'],result='rolled_back' if switched else 'unchanged',
-                                          code=error.code if isinstance(error,UpdateError) else 'switch_failed',data_restored=False))
+        # Commit the reason before activation. Otherwise the newly opened
+        # window can read the handoff before result.json exists.
+        try:
+            write_json(stage/'result.json',dict(ok=False,version=p['version'],result='rolled_back' if switched else 'unchanged',
+                                              code=error.code if isinstance(error,UpdateError) else 'switch_failed',data_restored=False))
+        finally:
+            if child and committed:
+                write_json(stage/'activated.json',dict(nonce=p['nonce'],active=True))
     finally:
         if lease:lease.close()
         for kernel,handle in handles:kernel.CloseHandle(handle)

@@ -27,6 +27,8 @@ Claude Code ve Codex'in ne kullandığını, bilgisayarındaki kendi kayıtları
 
 ## Windows'ta başlarken
 
+**0.9.34 yerel sürümü** · Aynı Windows kurulumunu yeniden açtığında mevcut pencere öne gelir. Güncelleme tamamlanamazsa Roodof nedenini ve nasıl yeniden deneyebileceğini gösterir. Aşağıdaki herkese açık indirme bağlantısı hâlâ 0.9.33 sürümüne aittir.
+
 > **Roodof kullanıyorsan** 0.9.33 güncellemesini **Ayarlar → Genel → Güncellemeler** bölümünden kontrol et. Git geçmişi incelenirken kullanım ve hesap kotaları açılır.
 
 1. **[Roodof-Setup-0.9.33.exe](https://roodof.com/downloads/Roodof-Setup-0.9.33.exe)** dosyasını indir. Yalnız senin kullanıcı hesabına kurulur: yönetici izni ve ayrı Python kurulumu gerekmez.

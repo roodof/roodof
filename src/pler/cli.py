@@ -28,6 +28,14 @@ PORT = 8765
 def serve(port=PORT, browser=True, lang='en', dashboard=None, desktop=False):
     if not desktop:
         return _serve_once(port, browser, lang, dashboard, desktop)[0]
+    from .desktop_instance import claim
+    with claim() as instance:
+        if instance is False:
+            return 0
+        return _desktop_loop(port, browser, lang, dashboard, instance)
+
+
+def _desktop_loop(port, browser, lang, dashboard, instance):
     from . import desktop_profiles
     from .paths import cache_folder
     previous_env = os.environ.get('PLER_CACHE_DIR')
@@ -44,8 +52,10 @@ def serve(port=PORT, browser=True, lang='en', dashboard=None, desktop=False):
     try:
         while True:
             current = cache_folder()
-            result, selected = _serve_once(port, browser, lang, dashboard, desktop,
-                                          (anchor, previous, issue))
+            result, selected = _serve_once(port, browser, lang, dashboard, True,
+                                          (anchor, previous, issue), instance)
+            if instance is not None:
+                instance.clear()
             if selected is None:
                 return result
             os.environ['PLER_CACHE_DIR'] = str(selected)
@@ -57,7 +67,7 @@ def serve(port=PORT, browser=True, lang='en', dashboard=None, desktop=False):
             os.environ['PLER_CACHE_DIR'] = previous_env
 
 
-def _serve_once(port, browser, lang, dashboard, desktop, profile=None):
+def _serve_once(port, browser, lang, dashboard, desktop, profile=None, instance=None):
     from .server import Server
     from .updates import UpdateError
     try:
@@ -68,6 +78,7 @@ def _serve_once(port, browser, lang, dashboard, desktop, profile=None):
     except UpdateError:
         print(say(lang,'error.update_busy'),file=sys.stderr);return 1, None
     server.desktop_switch = desktop
+    server.desktop_instance = instance
     if profile:
         server.recovery.anchor, server.recovery.previous, server.recovery.issue = profile
     if not desktop:

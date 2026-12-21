@@ -4,7 +4,13 @@
 
 Detailed behaviour, terminal commands and data rules. For a quick overview with screenshots, see the [README](../README.md).
 
-> In the 0.9.33 candidate, use `roodof` (`Roodof.cmd` in the portable folder). The data folder remains `%LOCALAPPDATA%\pler` and environment variables still use `PLER_*`. The first usage report can open while Git analysis runs. Git counts appear when that analysis completes.
+> In the 0.9.34 candidate, use `roodof` (`Roodof.cmd` in the portable folder). The data folder remains `%LOCALAPPDATA%\pler` and environment variables still use `PLER_*`. The first usage report can open while Git analysis runs. Git counts appear when that analysis completes.
+
+## Desktop and failed updates
+
+Opening the same installation again in a Windows session brings its existing window forward, restoring it if minimized. Open forms, filters and the selected data folder remain in place. Terminal reports still run independently.
+
+If an update fails, Roodof shows the cause and what to do next. After a failed restart it shows both the running and attempted versions. If the installation is busy, close other Roodof windows and choose **Check again**. Downloading the update still requires a separate click.
 
 ## Install
 

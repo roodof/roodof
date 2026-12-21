@@ -1,6 +1,7 @@
 """Desktop ownership and startup readiness; invented data only."""
 from http.client import HTTPConnection
 import json
+import os
 from pathlib import Path
 import tempfile
 import threading
@@ -12,6 +13,71 @@ from pler.server import Server
 
 
 class DesktopTests(unittest.TestCase):
+    def test_second_launch_returns_before_server_or_profile_access(self):
+        from contextlib import nullcontext
+        from pler.cli import serve
+        with patch('pler.desktop_instance.claim',return_value=nullcontext(False)), \
+             patch('pler.cli._desktop_loop') as run, patch('pler.cli._serve_once') as ordinary:
+            self.assertEqual(serve(desktop=True), 0)
+            run.assert_not_called()
+            ordinary.assert_not_called()
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows desktop')
+    def test_secondary_focus_uses_only_the_primary_window_and_releases_on_exit(self):
+        from pler.desktop_instance import claim
+        with tempfile.TemporaryDirectory() as folder, patch('pler.desktop_instance._focus') as focus:
+            with claim(folder) as primary:
+                with claim(folder) as early:
+                    self.assertIs(early, False)
+                focus.assert_called_once_with(0, 0)
+                primary.publish(121, 4567)
+                with claim(folder.upper()) as duplicate:
+                    self.assertIs(duplicate, False)
+                focus.assert_called_with(121, 4567)
+                with claim(Path(folder)/'another-installation') as other:
+                    self.assertIsNot(other, False)
+            with claim(folder) as reopened:
+                self.assertIsNot(reopened, False)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows desktop')
+    def test_only_the_update_handoff_can_launch_during_a_live_switch(self):
+        from pler.desktop_instance import claim
+        from pler.updates import update_guard
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)/'program'
+            root.mkdir()
+            guard=update_guard(root)
+            guard.write_text(str(os.getpid()))
+            with claim(root) as normal:
+                self.assertIs(normal, False)
+            with patch('pler.updates.handoff_stage',return_value=Path(folder)/'stage'), claim(root) as updater:
+                self.assertIsNot(updater, False)
+            self.assertTrue(guard.is_file())
+
+    def test_window_focus_restores_minimized_window_and_rejects_recycled_handle(self):
+        from pler.desktop_instance import _focus
+        def owner(handle, target):
+            target._obj.value = 123
+            return 1
+        user=Mock()
+        user.GetWindowThreadProcessId.side_effect=owner
+        user.IsIconic.return_value=True
+        user.GetForegroundWindow.return_value=77
+        user.GetWindowLongW.return_value=0
+        with patch('ctypes.WinDLL',create=True,return_value=user):
+            _focus(999,77)
+            user.SetForegroundWindow.assert_not_called()
+            _focus(123,77)
+            self.assertEqual(user.ShowWindowAsync.call_args.args[1],9)
+            self.assertEqual(user.SetForegroundWindow.call_args.args[0].value,77)
+            user.SetWindowPos.assert_not_called()
+            user.SetForegroundWindow.return_value=False
+            user.IsIconic.return_value=False
+            _focus(123,77)
+            self.assertEqual(user.ShowWindowAsync.call_count,1)
+            self.assertEqual(user.SetWindowPos.call_count,2)
+            self.assertEqual(user.SetForegroundWindow.call_count,2)
+
     def test_desktop_starts_a_scan_during_window_load_only_for_real_logs(self):
         from pler.cli import _serve_once
         for prepared, state, expected in ((None, 'idle', 1), (Mock(), 'idle', 0), (None, 'scanning', 0)):

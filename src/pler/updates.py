@@ -227,7 +227,11 @@ def handoff_stage(root):
     return None
 
 
-def recover_guard(root,guard):
+def update_guard(root):
+    return root.parent/('.pler-update-'+hashlib.sha256(str(root).casefold().encode()).hexdigest()[:20]+'.lock')
+
+
+def recover_guard(root,guard,*,reclaim=True):
     """Only reclaim a matching dead-parent/dead-worker guard; never steal a live update."""
     raw=read_small(guard,32)
     try:pid=int(raw.decode('ascii'))
@@ -246,7 +250,7 @@ def recover_guard(root,guard):
         except FileNotFoundError:continue  # no prepared/committed worker can switch the pointer
         if update_crypto.process_running(ack.get('worker_pid')):raise UpdateError('busy_installation')
     if read_small(guard,32)!=raw:raise UpdateError('busy_installation')
-    guard.unlink()
+    if reclaim:guard.unlink()
 
 
 def unpack(package,destination,payload):
@@ -310,6 +314,30 @@ def portable_root():
     return root
 
 
+# A private worker receipt is still untrusted input. Never echo arbitrary text,
+# paths, raw exceptions, or a previous attempt's error into the dashboard.
+_FAILURE_CODES = frozenset({
+    'application_busy','busy_installation','shutdown_timeout','startup_failed',
+    'package_hash','package_size','invalid_package','unsafe_path','disk_space',
+    'invalid_installation','backup_failed','switch_failed','preflight','cancelled',
+    'prepare_failed','invalid_release','expired_release','untrusted_release',
+})
+
+
+def failure_details(stage, expected):
+    try:
+        version(expected)
+        record=decoded(read_small(stage/'result.json',2048),2048)
+        if (isinstance(record,dict) and record.get('ok') is False
+                and record.get('version')==expected
+                and record.get('result') in ('unchanged','rolled_back')
+                and record.get('code') in _FAILURE_CODES):
+            return record['result'],record['code']
+    except (OSError,ValueError,TypeError,UpdateError):
+        pass
+    return None,None
+
+
 class Manager:
     def __init__(self,root=None,data=None,keys=None,origin=ORIGIN,current=__version__,transport=fetch,restart_args=()):
         self.root=portable_root() if root is None else local(root)
@@ -320,8 +348,11 @@ class Manager:
         self.state='idle' if self.root else 'unsupported';self.error=None;self.payload=None;self.envelope=None;self.received=0
         self.automatic=False;self.seen=None;self.close_application=None;self.closed=False
         self.last_result=None
+        self.failed_version=None
         self.lease=None
         self.handoff=handoff_stage(self.root) if self.root else None
+        if self.handoff:
+            self.state='activating'
         if self.root:
             if os.name=='nt' and (self.root/'runtime/python.exe').is_file() and self.handoff is None:
                 try:self.lease=update_crypto.InstallationLease(self.root)
@@ -343,7 +374,7 @@ class Manager:
                         size=self.payload['size'] if self.payload else None,received=self.received,
                         notes=self.payload['notes'] if self.payload else {},automatic=self.automatic,
                         installable=bool(self.state=='available' and self.payload and self.payload['compatibility']==COMPATIBILITY and version(self.payload['version'])>version(self.current)),
-                        last_result=self.last_result,network_scope='release_metadata_and_package_only',new_model_calls=0)
+                        last_result=self.last_result,failed_version=self.failed_version,network_scope='release_metadata_and_package_only',new_model_calls=0)
 
     def _save(self):write_json(self.settings,dict(format=1,automatic=self.automatic,seen=self.seen))
 
@@ -359,6 +390,7 @@ class Manager:
         with self.lock:
             if self.closed or not self.root or self.state in BUSY or self.error=='preferences':raise UpdateError('unavailable')
             self.state='checking';self.error=None;self.payload=None;self.envelope=None;self.received=0
+            self.last_result=None;self.failed_version=None
             self.thread=threading.Thread(target=self._check,daemon=True);self.thread.start()
         return self.view()
 
@@ -389,7 +421,7 @@ class Manager:
             payload=verified(self.envelope,trusted_keys() if self.keys is None else self.keys,self.origin)
             if payload['compatibility']!=COMPATIBILITY or version(payload['version'])<=version(self.current):raise UpdateError('manual_required')
             root=local(self.root);parent=local(root.parent)
-            guard=parent/('.pler-update-'+hashlib.sha256(str(root).casefold().encode()).hexdigest()[:20]+'.lock')
+            guard=update_guard(root)
             try:
                 with guard.open('xb') as file:file.write(str(os.getpid()).encode('ascii'))
             except FileExistsError:
@@ -416,7 +448,10 @@ class Manager:
             if self.cancel.is_set():raise UpdateError('cancelled')
             with self.lock:self.state='backing_up'
             from .usage import backup
-            data=backup.create(self.data);backup.inspect(data)
+            try:
+                data=backup.create(self.data);backup.inspect(data)
+            except backup.BackupError as error:
+                raise UpdateError('backup_failed') from error
             with (stage/'data-backup.zip').open('xb') as file:file.write(data);file.flush();os.fsync(file.fileno())
             # The worker's runtime stays outside both installations, including its loaded DLLs.
             shutil.copytree(self.run_root/'runtime',stage/'worker/runtime')
@@ -435,7 +470,9 @@ class Manager:
                     ack=decoded(read_small(stage/'prepared.json'))
                     if ack.get('nonce')==nonce and ack.get('ready') is True and type(ack.get('worker_pid')) is int:break
                     raise UpdateError('preflight')
-                if worker.poll() is not None:raise UpdateError('preflight')
+                if worker.poll() is not None:
+                    _,code=failure_details(stage,payload['version'])
+                    raise UpdateError(code or 'preflight')
                 if self.cancel.wait(.1):raise UpdateError('cancelled')
             else:raise UpdateError('preflight')
             # The action handler freezes edits while BUSY. Only now request a normal shutdown.
