@@ -84,7 +84,7 @@ try{
   results.push({lang,sharedNavigationAndPalette:true,providerLimitVsOwnAlert:true,canonicalPriceLabel:true,supportingTextMin12:true,backupPreviewAndConsent:true,updatesOfflineIdle:true,helpGlossaryAndTheme:true,widths:[1440,1000,390],noHorizontalOverflow:true});await page.close();
  }
  assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
- await writeFile(path.join(root,'ui-check.json'),JSON.stringify({version:'0.9.33',results,scriptErrors:errors,remoteRequests:remote,acceptance:'Developer fixtures only; real agents, users and clean Windows remain LAST'},null,2));
+ await writeFile(path.join(root,'ui-check.json'),JSON.stringify({version:'0.9.34',results,scriptErrors:errors,remoteRequests:remote,acceptance:'Developer fixtures only; real agents, users and clean Windows remain LAST'},null,2));
  console.log('TR/EN terminology and supporting-screen readability passed');
 }catch(error){
  for(const page of browser.contexts().flatMap(c=>c.pages()))await page.screenshot({path:path.join(root,'failure.png'),fullPage:true});

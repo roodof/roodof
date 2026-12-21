@@ -1,3 +1,13 @@
+# Roodof 0.9.34 — Windows yerel test sürümü
+
+İkinci açılış aynı Windows oturumundaki aynı kurulumun penceresini öne getirir. Yeni sunucu veya tarama başlatmaz. Yeniden başlatma sırasında ikinci açılış isteği sürüm geçişini engellemez.
+
+Güncelleme yarıda kalırsa hata nedeni, önceki sürümde kalındığı bilgisi ve yeniden deneme adımı görünür. Otomatik kontrol bu mesajı silmez. Güncelleme yardımcısı kurulu sürümden çalıştığı için bu davranış 0.9.34 kurulduktan sonraki güncellemelerde geçerlidir.
+
+0.9.33 canlıda kalır. Bu yerel aday güncelleme kanalına yüklenmedi.
+
+---
+
 # Roodof 0.9.33 — Windows erken beta, 21 Aralık 2026
 
 İlk kullanım raporu Git incelemesini beklemeden açılıyor. Hesap kotalarında kalan yüzde, yenilenme saati ve son ölçüm zamanı birlikte gösteriliyor. Dolum tahmininin süresi geçince güncel bir ölçüm korunuyor. Yeni ölçüm yoksa veya kota yenilendiyse uygulama kalan miktarı tahmin etmiyor.

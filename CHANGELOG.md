@@ -1,3 +1,8 @@
+# Roodof 0.9.34 — Local Windows build
+
+- Launching the same desktop installation again restores and raises the existing window, keeping the open view and drafts. Terminal reports continue to work separately.
+- A failed update shows its cause and next step. After a restart, Roodof shows the running and attempted versions before checking for another release.
+
 # Roodof 0.9.33 — Faster first reports and clearer account limits
 
 - Show usage and account limits before the first Git history analysis completes. Check Windows file identities in bounded batches and reuse evidence across archived Codex copies.

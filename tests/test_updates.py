@@ -148,7 +148,7 @@ class ReleaseTests(unittest.TestCase):
                          {'side_effect':PermissionError('invented read-only install')} if failure=='write' else
                          {'side_effect':backup.BackupError('invalid')})
                 with patch(target,**options):manager.install();manager.thread.join(10)
-                self.assertEqual(manager.error,{'disk':'disk_space','write':'unsafe_path','backup':'prepare_failed','cancel':'cancelled'}[failure])
+                self.assertEqual(manager.error,{'disk':'disk_space','write':'unsafe_path','backup':'backup_failed','cancel':'cancelled'}[failure])
                 self.assertEqual(closed,[]);self.assertEqual((app/'keep').read_bytes(),b'old app')
                 self.assertEqual((data/'private').read_bytes(),b'private work')
                 self.assertFalse((app/'.pler-current').exists());self.assertFalse(any(root.glob('*.lock')))
@@ -177,6 +177,56 @@ class ReleaseTests(unittest.TestCase):
 
 
 class PortableScopeTests(unittest.TestCase):
+    def test_failed_attempt_reports_only_a_matching_safe_reason(self):
+        from pler.update_worker import finish_activation
+        with tempfile.TemporaryDirectory() as folder:
+            stage=Path(folder)
+            manager=u.Manager(root=stage/'root',data=stage/'data',current='0.9.34')
+            self.addCleanup(manager.close)
+            manager.automatic=True
+            plan=dict(version='0.9.35')
+            for result,code in [('unchanged','application_busy'),('rolled_back','startup_failed')]:
+                receipt=dict(version='0.9.35',ok=False,result=result,code=code,data_restored=False)
+                u.write_json(stage/'result.json', receipt)
+                self.assertFalse(finish_activation(manager,stage,plan,'rolled_back'))
+                view=manager.view()
+                self.assertEqual((view['state'],view['error'],view['last_result'],view['failed_version']),
+                                 ('error',code,result,'0.9.35'))
+                self.assertFalse(view['installable'])
+            for changes in (dict(version='0.9.36'),dict(code='private-path'),dict(code=[]),dict(ok=True)):
+                u.write_json(stage/'result.json', dict(receipt,**changes))
+                self.assertFalse(finish_activation(manager,stage,plan,'rolled_back'))
+                self.assertEqual(manager.view()['error'],'switch_failed')
+                self.assertNotIn('private-path',str(manager.view()))
+            manager.transport=lambda *a,**kw: (_ for _ in ()).throw(u.UpdateError('network'))
+            manager.keys={'test':'test'}
+            manager.check()
+            manager.thread.join(3)
+            self.assertIsNone(manager.view()['last_result'])
+            self.assertIsNone(manager.view()['failed_version'])
+            self.assertEqual(manager.view()['error'],'network')
+
+    def test_successful_activation_never_reuses_a_previous_failure(self):
+        from pler.update_worker import finish_activation
+        with tempfile.TemporaryDirectory() as folder:
+            stage=Path(folder)
+            manager=u.Manager(root=stage/'root',data=stage/'data',current='0.9.34')
+            self.addCleanup(manager.close)
+            self.assertTrue(finish_activation(manager,stage,dict(version='0.9.34'),'updated'))
+            self.assertEqual((manager.state,manager.last_result,manager.error),('idle','updated',None))
+
+    def test_switch_waits_for_a_shortcut_to_exit_but_stops_for_an_open_instance(self):
+        from pler import update_worker as worker
+        with patch.object(worker.update_crypto,'InstallationLease',side_effect=[ValueError(), 'held']), \
+             patch.object(worker.time,'sleep') as delay:
+            self.assertEqual(worker.acquire_switch_lease('test'),'held')
+            delay.assert_called_once()
+        with patch.object(worker.update_crypto,'InstallationLease',side_effect=ValueError), \
+             patch.object(worker.time,'monotonic',side_effect=[1,5]):
+            with self.assertRaises(u.UpdateError) as raised:
+                worker.acquire_switch_lease('test')
+            self.assertEqual(raised.exception.code,'application_busy')
+
     def test_https_body_bounds_wrong_size_encoding_and_cancellation(self):
         class Response(io.BytesIO):
             status=200
