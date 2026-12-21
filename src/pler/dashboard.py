@@ -798,6 +798,29 @@ class UsageDashboard:
             self.sources = dict(self.sources, verdicts=values, verdicts_error=False)
             return dict(ok=True, id=identity, verdict=verdict)
 
+    def _git_snapshot(self, sessions):
+        """Collect optional repository data without mutating a published report."""
+        sources = {}
+        sources['git_links'] = git_links(sessions)
+        checkpoint()
+        folders = {path for linked in sources['git_links'].values() for path in linked}
+        sources['git_activity'] = {}
+        for path in folders:
+            checkpoint()
+            sources['git_activity'][path] = self.git_reader(path)
+        windows = {}
+        for session in sessions:
+            checkpoint()
+            if session.started and session.ended:
+                for path in sources['git_links'][_link_key(session)]:
+                    windows.setdefault(path, []).append((session.started, session.ended))
+        for path, snapshot in sources['git_activity'].items():
+            checkpoint()
+            check_branches(snapshot, windows.get(path, ()))
+            checkpoint()
+            check_survival(snapshot, self.survival_store)
+        return sources
+
     def _scan(self, generation=None):
         if generation is None:
             with self.lock:
@@ -818,25 +841,12 @@ class UsageDashboard:
                 with self.lock:
                     if generation==self.generation: self._replace_after_settings()
                 return
-            stage = 'git'
-            sources['git_links'] = git_links(sessions)
-            checkpoint()
-            folders = {path for linked in sources['git_links'].values() for path in linked}
-            sources['git_activity'] = {}
-            for path in folders:
-                checkpoint()
-                sources['git_activity'][path] = self.git_reader(path)
-            windows = {}
-            for session in sessions:
-                checkpoint()
-                if session.started and session.ended:
-                    for path in sources['git_links'][_link_key(session)]:
-                        windows.setdefault(path, []).append((session.started, session.ended))
-            for path, snapshot in sources['git_activity'].items():
-                checkpoint()
-                check_branches(snapshot, windows.get(path, ()))
-                checkpoint()
-                check_survival(snapshot, self.survival_store)
+            # Show first-use totals before traversing repository trees. Use the same
+            # cancellable worker; the next scan can supersede this enrichment.
+            defer_git = bool(sessions and isinstance(self.reader, Rescan) and self.scanned_at is None)
+            if not defer_git:
+                stage = 'git'
+                sources.update(self._git_snapshot(sessions))
             # Validate the projection before publishing a replacement snapshot.
             stage = 'projection'
             checkpoint()
@@ -851,6 +861,8 @@ class UsageDashboard:
                 sources.update(self._read_verdicts())
                 sources.update(self._read_plan_choice())
                 sources.update(self._read_work_items(demo=bool(sources.get('demo'))))
+                if defer_git:
+                    sources['git_pending'] = True
                 self.sessions, self.sources = sessions, sources
                 self.budget_monitor().bind(sessions, demo=bool(sources.get('demo')))
                 completed = datetime.now(timezone.utc)
@@ -865,6 +877,20 @@ class UsageDashboard:
                 from .usage.archive import save_startup_preview
                 save_startup_preview(history.get('scan_generation'), int(completed.timestamp()),
                                      totals['sessions'], totals['total_tokens'])
+            if defer_git:
+                stage = 'git'
+                try:
+                    git = self._git_snapshot(sessions)
+                    checkpoint()
+                    with self.lock:
+                        # Plan and verdict edits can replace self.sources while
+                        # this generation is still current. Preserve those edits.
+                        if generation == self.generation and not self._closed:
+                            self.sources.update(git)
+                finally:
+                    with self.lock:
+                        if self.sessions is sessions:
+                            self.sources.pop('git_pending', None)
         except ScanCancelled:
             raise
         except ReadLimitExceeded:
@@ -903,6 +929,8 @@ class UsageDashboard:
             value = project_view(self.sessions, self.sources, days, agent, project, lang=lang)
             value.update(state=self.state, scanned_at=self.scanned_at, error=self.error and say(value['lang'], self.error),
                          has_snapshot=self.scanned_at is not None, diagnostics=self.diagnostic_view(value['lang']))
+            if self.sources.get('git_pending') and self.state == 'ready':
+                value['git_pending'] = True
             if (self.scanned_at is None and self.generation <= 1 and not self._closed
                     and self.state in ('idle', 'scanning') and isinstance(self.reader, Rescan)):
                 from .usage.archive import startup_preview

@@ -1,6 +1,6 @@
 """Reviewed compatibility is a release guard, not a live account or price lookup."""
 import copy
-from datetime import date
+from datetime import date, timedelta
 import importlib.util
 import json
 import os
@@ -18,7 +18,7 @@ from pler.usage.records import total
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('pler_compatibility_gate',ROOT/'tools/check_compatibility.py')
 gate=importlib.util.module_from_spec(spec);spec.loader.exec_module(gate)
-REVIEW=date(2026,11,1)
+REVIEW=date.fromisoformat(gate.read_registry()['price_review']['reviewed_at'])
 
 
 class CompatibilityGateTests(unittest.TestCase):
@@ -43,8 +43,8 @@ class CompatibilityGateTests(unittest.TestCase):
             with self.subTest(value=value),patch.object(pricing,'PRICES',changed):self.assertFalse(gate.check(self.data,as_of=REVIEW)['ok'])
 
     def test_expired_future_and_untrusted_reviews_block_the_release(self):
-        self.assertIn('price_review_expired',gate.check(self.data,as_of=date(2026,12,2))['errors'])
-        self.assertIn('price_review_expired',gate.check(self.data,as_of=date(2026,10,31))['errors'])
+        self.assertIn('price_review_expired',gate.check(self.data,as_of=REVIEW+timedelta(days=31))['errors'])
+        self.assertIn('price_review_expired',gate.check(self.data,as_of=REVIEW-timedelta(days=1))['errors'])
         changed=copy.deepcopy(self.data);changed['price_review']['sources'].append('https://untrusted.invalid/prices')
         self.assertIn('untrusted_price_source',gate.check(changed,as_of=REVIEW)['errors'])
         changed=copy.deepcopy(self.data);changed['price_review']['sources'].append('https://name:secret@developers.openai.com/prices')

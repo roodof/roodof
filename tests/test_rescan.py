@@ -47,6 +47,56 @@ class RescanTests(unittest.TestCase):
                          {key: value for key, value in details.items() if key != 'observed_at'})
         self.assertEqual(again, scan()[0])  # the same as a full read
 
+    def test_first_report_is_interactive_while_git_is_running(self):
+        import threading
+        entered, release = threading.Event(), threading.Event()
+        def slow_git(folder):
+            entered.set()
+            release.wait(5)
+            return dict(state='not_repository')
+        board = UsageDashboard(git_reader=slow_git)
+        self.addCleanup(board.close)
+        self.addCleanup(release.set)
+        board.refresh()
+        self.assertTrue(entered.wait(4))
+        early = board.view(days=0)
+        self.assertTrue(early['git_pending'])
+        self.assertEqual(early['state'], 'ready')
+        self.assertEqual(early['totals']['total_tokens'], sum(USAGE.values()))
+        # A settings edit replaces the source dictionary during enrichment.
+        self.assertTrue(board.set_plan('pro')['ok'])
+        release.set()
+        board.thread.join(5)
+        final = board.view(days=0)
+        self.assertFalse(final.get('git_pending'))
+        self.assertEqual(board.sources['claude_plan'], 'pro')
+        self.assertTrue(board.sources['git_activity'])
+        self.assertEqual(early['scanned_at'], final['scanned_at'])
+        self.assertEqual(early['totals'], final['totals'])
+
+    def test_cancelled_git_cannot_replace_the_next_scan(self):
+        import threading
+        entered, release = threading.Event(), threading.Event()
+        def slow_git(folder):
+            first = not entered.is_set()
+            entered.set()
+            release.wait(5)
+            return dict(state='not_repository', obsolete=first)
+        board = UsageDashboard(git_reader=slow_git)
+        self.addCleanup(board.close)
+        self.addCleanup(release.set)
+        board.refresh()
+        self.assertTrue(entered.wait(4))
+        with self.log.open('a') as stream:
+            stream.write(json.dumps(claude_reply('s1','m2','r2',USAGE,[],'2026-10-20T10:05:00Z'))+'\n')
+        board.refresh()
+        release.set()
+        board.thread.join(6)
+        self.assertFalse(board.thread.is_alive())
+        self.assertEqual(board.state, 'ready')
+        self.assertEqual(board.view(0)['totals']['total_tokens'], 2 * sum(USAGE.values()))
+        self.assertFalse(any(g['obsolete'] for g in board.sources['git_activity'].values()))
+
     def test_startup_preview_is_private_and_replaced_after_offline_append(self):
         first = UsageDashboard()
         self.addCleanup(first.close)
@@ -106,6 +156,46 @@ class RescanTests(unittest.TestCase):
             board.state = 'scanning'
             self.assertFalse(board.refresh_if_changed()['started'])
             refresh.assert_called_once()
+
+    def test_statusline_only_change_refreshes_quota_without_merging_logs(self):
+        from pler.statusline import record
+        sessions, _, _ = self.read()
+        self.assertFalse(self.memo.recent_changes())
+        self.assertTrue(record({'300': [32, 5000]}, self.cache, now=1000))
+        self.assertTrue(self.memo.recent_changes())
+        current, details, merged = self.read()
+        self.assertIs(current, sessions)
+        self.assertFalse(merged)
+        self.assertEqual(details['claude_quota'][0][2], 32)
+        self.assertFalse(self.memo.recent_changes())
+
+    def test_fast_check_revisits_older_active_logs(self):
+        for i in range(75):
+            write_jsonl(self.codex / ('rollout-%03d.jsonl' % i), codex_rows('c%d' % i))
+        self.memo()
+        self.assertFalse(self.memo.recent_changes())
+        old = Path(self.memo._older[0][0])
+        with old.open('a') as f:
+            f.write('\n')
+        self.assertTrue(any(self.memo.recent_changes() for _ in range(2)))
+
+    def test_split_codex_write_recovers_after_newline_without_double_count(self):
+        path = self.codex / 'rollout-resume.jsonl'
+        rows = codex_rows()
+        write_jsonl(path, rows[:5])
+        self.memo()
+        tail = ''.join(json.dumps(row) + '\n' for row in rows[5:])
+        with path.open('a') as stream:
+            stream.write(tail[:12])
+        self.assertTrue(self.memo.recent_changes())
+        _, partial = self.memo()
+        self.assertTrue(partial['skipped'])
+        with path.open('a') as stream:
+            stream.write(tail[12:])
+        self.assertTrue(self.memo.recent_changes())
+        current, details = self.memo()
+        self.assertFalse(details['skipped'])
+        self.assertEqual(sum(total(s.tokens) for s in current), sum(USAGE.values()) + 2100)
 
     def test_fast_check_tracks_first_codex_log_new_day_and_new_claude_project(self):
         self.codex.rmdir()

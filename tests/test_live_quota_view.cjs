@@ -127,6 +127,30 @@ test('active scans only poll progress, then load one report without interrupting
   await timers[2].fn();assert.equal(p.loads.length,1);
 });
 
+test('the first report remains usable until optional Git results arrive',async()=>{
+  const p=page(),timers=[],states=[{git_pending:true},{}];
+  p.context.setTimeout=fn=>timers.push(fn);
+  p.context.clearTimeout=()=>{};
+  p.context.api=async()=>states.shift();
+  p.context.scheduleScanPoll({state:'ready',git_pending:true});
+  assert.equal(p.state.timer,null);
+  await timers.shift()();assert.equal(p.loads.length,0);
+  await timers.shift()();assert.equal(p.loads.length,1);
+});
+
+test('a failed scan gets a bounded full retry even without a new signature',async()=>{
+  const p=page(),requests=[];
+  p.context.setLiveWatch(true);
+  p.state.data.state='error';
+  p.context.post=async(path,body)=>{requests.push(JSON.stringify(body));return {started:true};};
+  const tick=p.intervals[0][0];
+  await tick();await tick();
+  assert.deepEqual(requests,['{}']);
+  p.context.Date.now=()=>NOW+30000;
+  await tick();
+  assert.deepEqual(requests,['{}','{}']);
+});
+
 test('a failed live read retries the report even when no more files change',async()=>{
   const p=page();
   p.context.setLiveWatch(true);

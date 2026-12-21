@@ -31,8 +31,8 @@ const words = tr ? {
   compare:'Karşılaştır',compareIntro:'Bir değişiklikten önceki ve sonraki 7 günde yanıt başına kaç token kullandığını gör.',
   overview:'Kullanım',sessions:'Oturumlar',work:'İşlerim',quota:t('account_limits'),settings:'Ayarlar',review:'Kayıt incelemesi',reviewIntro:'Kapsam, gözlemler ve hesaplama yöntemleri.',
   warning:t('account_limit_warning'),workspace:'Çalışma alanı',find:'Bir bölüme git…',local:'Verilerin bu bilgisayarda',localNote:'Yerel kayıtlar · Model çağrısı yok',
-  overviewIntro:'Kullanımını anla. Bir sonraki işine odaklan.',sessionsIntro:'Oturumunu bul. Kullanımını gör, uyarını kur.',
-  workIntro:'Bir işe ait oturumlar, hedefler ve sonuçlar bir arada.',quotaIntro:'Sağlayıcının belirlediği hesap sınırları. Kayıtlardaki son ölçümler gösterilir.',settingsIntro:'Yerel geçmişini sakla, yedekle ve yönet.',
+  overviewIntro:'Token tüketimini gün ve proje bazında incele.',sessionsIntro:'Oturumunu bul. Kullanımını gör, uyarını kur.',
+  workIntro:'Bir işe ait oturumlar, hedefler ve sonuçlar bir arada.',quotaIntro:'Kalan kota ve yenilenme saati tüm projeler için ortaktır.',settingsIntro:'Yerel geçmişini sakla, yedekle ve yönet.',
   chart:'Kullanımın nerede yoğunlaşıyor?',chartNote:'Seçili oturumların kaydedilmiş toplam tokenları. Bir projeye tıklayarak oturumlarını aç.',
   chartEmpty:'Projelerin burada görünecek',chartEmptyNote:'Kayıtlar okunduğunda seçili projelerin dağılımını görebilirsin.',
   export:'Dışa aktarma seçenekleri',allSessions:'Oturumları incele',chartLabel:'Projelere göre kaydedilmiş toplam tokenlar',noMatch:'Bölüm bulunamadı',close:'Kapat'
@@ -40,8 +40,8 @@ const words = tr ? {
   compare:'Compare',compareIntro:'See how many tokens each response used in the 7 days before and after a change.',
   overview:'Usage',sessions:'Sessions',work:'My work',quota:t('account_limits'),settings:'Settings',review:'Record review',reviewIntro:'Coverage, observations and calculation methods.',
   warning:t('account_limit_warning'),workspace:'Workspace',find:'Jump to a section…',local:'Your data stays here',localNote:'Local records · No model calls',
-  overviewIntro:'Understand your usage. Focus on your next piece of work.',sessionsIntro:'Find a session. See its usage and set an alert.',
-  workIntro:'The sessions, goals and outcomes behind each piece of work.',quotaIntro:'Limits set by your provider, shown from the latest recorded samples.',settingsIntro:'Keep, back up and manage your local history.',
+  overviewIntro:'See token use by day and project.',sessionsIntro:'Find a session. See its usage and set an alert.',
+  workIntro:'The sessions, goals and outcomes behind each piece of work.',quotaIntro:'Remaining quota and reset times apply across all projects.',settingsIntro:'Keep, back up and manage your local history.',
   chart:'Where is your usage going?',chartNote:'Recorded total tokens in the selected sessions. Click a project to explore its sessions.',
   chartEmpty:'Your projects will appear here',chartEmptyNote:'Read your records to see how usage is distributed across your selected projects.',
   export:'Export options',allSessions:'Explore sessions',chartLabel:'Recorded total tokens by project',noMatch:'No matching section',close:'Close'
@@ -240,12 +240,15 @@ choices.addEventListener('keydown',event=>{const buttons=[...choices.querySelect
 const commandHint=el('div','ws-command-hint');commandHint.append(el('kbd','','↑ ↓'),el('span','',tr?'Gezin':'Navigate'),el('kbd','','Enter'),el('span','',tr?'Aç':'Open'),el('kbd','','Esc'),el('span','',tr?'Kapat':'Close'));palette.append(commandHint);
 
 // The placeholder is structural, never invented usage. Retain old data during refresh.
+const gitStatus=el('p','section-note');gitStatus.setAttribute('role','status');
+gitStatus.textContent=t('git_pending');gitStatus.hidden=true;
+content.before(gitStatus);
 const skeleton=el('section','ws-skeleton');skeleton.setAttribute('aria-hidden','true');skeleton.hidden=true;skeleton.append(el('p','',tr?'Yerel kayıtlar okunuyor…':'Reading local records…'));
 for(let i=0;i<5;i++){const row=el('div','ws-skeleton-row');row.append(el('span'),el('span'),el('span'));skeleton.append(row);}
 content.before(skeleton);
 // Keep the native indeterminate progress semantics, but draw one compositor-driven track.
 const loadingTrack=el('div','ws-loading-track');loadingTrack.setAttribute('aria-hidden','true');loadingTrack.hidden=true;loadingTrack.append(el('span'));$('usage-progress').after(loadingTrack);
-function syncLoading(){const state=ui.get(),data=state.data,busy=state.loading||data?.state==='scanning',initial=busy&&!data?.has_snapshot;skeleton.hidden=!initial;loadingTrack.hidden=!busy;$('usage-progress').hidden=!busy;document.body.classList.toggle('is-refreshing',Boolean(busy&&data?.has_snapshot));document.body.dataset.hasSessions=String(Boolean(data?.totals.sessions));}
+function syncLoading(){const state=ui.get(),data=state.data,busy=state.loading||data?.state==='scanning',initial=busy&&!data?.has_snapshot;gitStatus.hidden=!data?.git_pending||busy;skeleton.hidden=!initial;loadingTrack.hidden=!busy;$('usage-progress').hidden=!busy;document.body.classList.toggle('is-refreshing',Boolean(busy&&data?.has_snapshot));document.body.dataset.hasSessions=String(Boolean(data?.totals.sessions));}
 syncLoading();
 for(const target of [$('usage-empty'),$('usage-search-empty')]){const glyph=el('div','ws-empty-glyph');glyph.append(icon(ListFilter),el('kbd','','Ctrl K'));target.prepend(glyph);}
 $('usage-session-search').addEventListener('keydown',event=>{if(event.key==='Escape'&&$('usage-session-search').value){event.preventDefault();$('usage-search-clear').click();}});

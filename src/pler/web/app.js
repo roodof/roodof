@@ -285,6 +285,7 @@ const I18N=/*I18N*/{
 "previous_kept": " Showing the previous summary; the new selection could not be loaded.",
 "reading": "Reading Claude Code and Codex logs. Large archives can take a while…",
 "scanning": "Reading logs…",
+"git_pending": "Checking Git history…",
 "showing_previous": " Showing the previous summary.",
 "last_read": "Last read: {at} · found {claude} and {codex}.",
 "demo_banner": "Demo data: invented logs and projects. Your own records are not read. Demo work is temporary.",
@@ -316,13 +317,13 @@ const I18N=/*I18N*/{
 "quota_alert_full": "{agent}: the {window} limit is reached. It resets {reset}.",
 "quota_alert_soon": "{agent}: at this pace the {window} limit fills around {full}, in {left}. It resets {reset}.",
 "quota_alert_title": "Roodof account limit warning",
-"live_watch": "Watch usage and account limits",
-"live_watch_help": "Roodof checks recent local logs for changes every 3 seconds and scans all sources every 5 minutes. Checks pause while you edit. Warnings cover limits expected within an hour or weekly limits within a day.",
+"live_watch": "Watch for new readings",
+"live_watch_help": "Checks changes every 3 seconds and all sources every 5 minutes. Pauses while you edit.",
 "live_notify_on": "Turn on desktop notifications",
 "live_notify_off": "Turn off desktop notifications",
 "live_notify_active": "Desktop notifications are on for new warnings.",
 "live_notify_blocked": "Notifications are unavailable in this window; the warning still appears here.",
-"live_notify_unsupported": "Notifications are unavailable here; the warning still appears on the page.",
+"live_notify_unsupported": "Warnings appear here.",
 "pace_hour": "at this window's pace ({rate} an hour)",
 "pace_day": "at the average of the last {days} days ({rate} a day)",
 "out_fills": "Warning: {pace} it fills around {full}; it resets {reset}.",
@@ -367,7 +368,7 @@ const I18N=/*I18N*/{
 "plan_limit_plan_changed": "More than one plan appears in the retained logs. A single plan price cannot represent the whole period; limit counts start at the latest change.",
 "plan_limit_meter_conflicting": "Conflicting quota history is withheld from period counts and lower-plan comparisons.",
 "plan_limit_meter_incomplete": "Some quota samples lack usable dates or reset times. They cannot support a lower-plan comparison.",
-"plan_limit_meter_stale": "The latest required quota sample is old or its reset has passed. Read again; no current lower-plan comparison is made.",
+"plan_limit_meter_stale": "A new reading is needed to compare plans.",
 "plan_limit_meter_sparse": "A lower-plan comparison needs 14 observed UTC dates spanning at least 14 days, with no sample gap over two days. Sparse samples do not prove low usage.",
 "plan_unreadable": "The saved plan choice could not be read (damaged, or from a newer Roodof), so it was not overwritten.",
 "plan_period": "Last 30 days, all projects. List prices of {date} in US dollars before tax; your bill can differ by region, tax and billing period. Only published limit ratios are used.",
@@ -926,6 +927,7 @@ const I18N=/*I18N*/{
 "previous_kept": " Önceki özet gösteriliyor; yeni seçim yüklenemedi.",
 "reading": "Claude Code ve Codex kayıtları okunuyor. Büyük arşivlerde biraz sürebilir…",
 "scanning": "Kayıtlar okunuyor…",
+"git_pending": "Git geçmişi kontrol ediliyor…",
 "showing_previous": " Önceki özet gösteriliyor.",
 "last_read": "Son okuma: {at} · {claude}, {codex} bulundu.",
 "demo_banner": "Demo verileri: kayıtlar ve projeler örnektir. Kendi kayıtların okunmaz. Demo işleri geçicidir.",
@@ -957,13 +959,13 @@ const I18N=/*I18N*/{
 "quota_alert_full": "{agent}: {window} sınır doldu. Sıfırlanma: {reset}.",
 "quota_alert_soon": "{agent}: bu hızla {window} sınır {full} civarında, {left} sonra dolar. Sıfırlanma: {reset}.",
 "quota_alert_title": "Roodof hesap kotası uyarısı",
-"live_watch": "Kullanımı ve hesap kotalarını izle",
-"live_watch_help": "Roodof son yerel kayıtlardaki değişiklikleri 3 saniyede bir kontrol eder, 5 dakikada bir tüm kaynakları tarar. Düzenleme sırasında kontroller duraklar. Bir saat içinde dolması beklenen kotalar için uyarı verir. Haftalık kotada bu süre bir gündür.",
+"live_watch": "Yeni ölçümleri izle",
+"live_watch_help": "Değişiklikler 3 saniyede, tüm kaynaklar 5 dakikada bir kontrol edilir. Düzenleme sırasında duraklar.",
 "live_notify_on": "Masaüstü bildirimlerini aç",
 "live_notify_off": "Masaüstü bildirimlerini kapat",
 "live_notify_active": "Yeni uyarılar için masaüstü bildirimleri açık.",
 "live_notify_blocked": "Bu pencerede bildirimler kullanılamıyor; uyarı yine burada görünür.",
-"live_notify_unsupported": "Burada bildirimler kullanılamıyor; uyarı yine sayfada görünür.",
+"live_notify_unsupported": "Uyarılar burada görünür.",
 "pace_hour": "bu penceredeki çalışma hızıyla (saatte {rate})",
 "pace_day": "son {days} günün ortalamasıyla (günde {rate})",
 "out_fills": "Uyarı: {pace} {full} civarı dolar; sıfırlanma {reset}.",
@@ -1008,7 +1010,7 @@ const I18N=/*I18N*/{
 "plan_limit_plan_changed": "Saklanan kayıtlarda birden fazla plan var. Tek bir plan fiyatı bütün dönemi temsil edemez; sınır sayımları son değişimden başlar.",
 "plan_limit_meter_conflicting": "Çelişen kota geçmişi dönem sayımlarından ve küçük plan karşılaştırmasından çıkarıldı.",
 "plan_limit_meter_incomplete": "Bazı kota örneklerinin tarihi veya sıfırlama zamanı kullanılamıyor. Küçük plan karşılaştırmasını destekleyemez.",
-"plan_limit_meter_stale": "Gerekli son kota örneği eski veya sıfırlama zamanı geçti. Yeniden oku; güncel küçük plan karşılaştırması yapılmıyor.",
+"plan_limit_meter_stale": "Planları karşılaştırmak için yeni bir kota ölçümü gerekiyor.",
 "plan_limit_meter_sparse": "Küçük plan karşılaştırması için en az 14 güne yayılan 14 ayrı UTC gününde gözlem ve en fazla iki günlük örnek aralığı gerekir. Seyrek örnekler düşük kullanımı kanıtlamaz.",
 "plan_unreadable": "Kayıtlı plan seçimi okunamadı (bozuk ya da daha yeni bir Roodof sürümünden); bu yüzden üzerine yazılmadı.",
 "plan_period": "Son 30 gün, bütün projeler. {date} liste fiyatları, vergi hariç ABD doları; faturan bölgeye, vergiye ve ödeme dönemine göre değişebilir. Yalnız yayımlanmış sınır oranları kullanılır.",
@@ -1309,6 +1311,21 @@ const scheduleUsageLoad=PlerUIState.coalesce(performUsageLoad);
 function loadUsage(){syncUsageFilters();return scheduleUsageLoad();}
 function scheduleScanPoll(data,background=false){
   clearTimeout(usageState.timer);usageState.timer=null;
+  clearTimeout(usageState.gitTimer);
+  if(data.git_pending&&!usageState.stopped){
+    // Git is optional. Do not block edits, live checks or manual reads.
+    const revision=usageState.revision;
+    const poll=async()=>{
+      if(usageState.stopped||revision!==usageState.revision)return;
+      let waiting;
+      try{waiting=(await api('/api/usage/scan-state')).git_pending;}
+      catch(_){waiting=false;}
+      if(usageState.stopped||revision!==usageState.revision)return;
+      if(waiting||liveBusy()){usageState.gitTimer=setTimeout(poll,1200);return;}
+      await loadUsage();
+    };
+    usageState.gitTimer=setTimeout(poll,1200);
+  }
   if(data.state!=='scanning'||usageState.stopped){usageState.pollDelay=0;return;}
   // Ask for progress only. A filter change or a new load supersedes this poll.
   const revision=usageState.revision;
@@ -1488,7 +1505,11 @@ function quotaWindowNow(window,now=Date.now()){
   if(!Number.isFinite(reset))return {...window,state:'historical'};
   if(reset<=now)return {...window,state:'reset'};
   const age=(window.max_age_seconds??(window.window_minutes<1440?1800:86400))*1000;
-  if(!Number.isFinite(at)||now-at>age||at>now+300000||(window.used_percent<100&&Date.parse(window.full_at)<=now))return {...window,state:'stale'};
+  if(!Number.isFinite(at)||now-at>age||at>now+300000)return {...window,state:'stale'};
+  if(window.used_percent<100&&Date.parse(window.full_at)<=now){
+    const {full_at,percent_per_hour,percent_per_day,history_days,...reading}=window;
+    return {...reading,state:'no_pace'};
+  }
   return window;
 }
 // Live quota warning: from the server's forecast (forecast.py) and the clock. Warn when a window is full, or
@@ -1545,7 +1566,7 @@ function liveBusy(){
 async function liveTick(){
   // A timed read never interrupts typing, an open dialog or another action; it simply waits for the next tick.
   if(!liveState.watch||liveState.pending||Date.now()<liveState.retryAt||liveBusy())return;
-  const full=Date.now()>=liveState.nextFull;
+  const full=usageState.data?.state==='error'||Date.now()>=liveState.nextFull;
   liveState.pending=true;
   try{
     // A failed report GET may follow a successful scan. Retry the read even
@@ -1557,9 +1578,11 @@ async function liveTick(){
       return;
     }
     if(!liveState.needsLoad){
+      // A failed scan has no reliable change signature. Retry with backoff.
+      if(usageState.data?.state==='error')liveState.retryAt=Date.now()+30000;
       const result=await post('/api/usage/refresh',full?{}:{if_changed:true});
       if(!full&&!result.started)return;
-      liveState.nextFull=Date.now()+LIVE_EVERY;
+      if(full)liveState.nextFull=Date.now()+LIVE_EVERY;
       if(result.state==='scanning'&&usageState.data?.has_snapshot&&liveState.watch&&!liveBusy()){
         scheduleScanPoll(result,true);
         return;
@@ -1603,7 +1626,7 @@ function usageOutlookState(window){
   if(window.state==='full')return t('out_full',{reset});
   const pace=window.percent_per_hour!=null?t('pace_hour',{rate:usagePct(window.percent_per_hour/100)}):window.percent_per_day!=null?t('pace_day',{days:Math.round(window.history_days),rate:usagePct(window.percent_per_day/100)}):'';
   if(window.state==='fills_before_reset')return t('out_fills',{pace,full:usageDate(window.full_at),reset});
-  if(window.state==='lasts_until_reset')return t('out_lasts',{pace:pace[0].toUpperCase()+pace.slice(1),reset});
+  if(window.state==='lasts_until_reset'&&pace)return t('out_lasts',{pace:pace[0].toUpperCase()+pace.slice(1),reset});
   return t('out_nopace',{reset});
 }
 const planNames={pro:'Pro',max:'Max',ultra:'Ultra',go:'Go',plus:'Plus'};
@@ -2076,7 +2099,7 @@ function comparisonPair(label,values){
   for(const [key,value] of [['before',before],['after',after]]){
     const line=node('div','comparison-line '+key),bar=node('meter','comparison-bar');
     bar.min=0;bar.max=Math.max(before,after,1);bar.value=value;bar.setAttribute('aria-hidden','true');
-    line.append(node('span','',t('compare_'+key)),bar,node('strong','',precision.format(value)));row.append(line);
+    line.append(node('span','',key==='before'?t('compare_before'):t('compare_after')),bar,node('strong','',precision.format(value)));row.append(line);
   }
   return row;
 }
@@ -2137,7 +2160,7 @@ async function comparePastChange(){
     const windows=node('div','follow-windows');
     for(const key of ['before','after']){
       const period=result[key],section=node('section','');
-      section.append(node('h4','',t('compare_'+key)),node('strong','',t('compare_count',{n:number(period.sessions),responses:number(period.responses)})));
+      section.append(node('h4','',key==='before'?t('compare_before'):t('compare_after')),node('strong','',t('compare_count',{n:number(period.sessions),responses:number(period.responses)})));
       if(!result.comparison.limitations.length)section.append(node('p','',t('compare_volume',{tokens:number(period.tokens)})));
       section.append(node('p','',usageDate(period.since)+' → '+usageDate(period.until)));
       windows.append(section);

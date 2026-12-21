@@ -3,7 +3,7 @@ from contextvars import ContextVar
 from functools import wraps
 import json
 
-CHUNK_BYTES=64*1024
+CHUNK_BYTES=256*1024
 MAX_SOURCE_BYTES=512*1024*1024
 MAX_EXPANDED_BYTES=512*1024*1024
 MAX_LINE_BYTES=8*1024*1024

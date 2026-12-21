@@ -146,7 +146,9 @@ class ForecastTrustTests(unittest.TestCase):
         reset = NOW+timedelta(hours=3)
         row, = outlook([self.session([(NOW-timedelta(minutes=40),300,20,reset),
                                       (NOW-timedelta(minutes=10),300,99,reset)])],NOW)
-        self.assertEqual(row['state'],'stale')
+        self.assertEqual(row['state'],'no_pace')
+        self.assertEqual(row['used_percent'],99)
+        self.assertNotIn('percent_per_hour',row)
         self.assertNotIn('full_at',row)
 
     def test_invalid_or_future_samples_do_not_create_a_meter(self):

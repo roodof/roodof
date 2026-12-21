@@ -1,17 +1,13 @@
-// Limits page: one gauge per quota window with a "when does it fill" time track, from the forecast Roodof
-// already computes (outlook). Long explanatory notes move into Base UI popovers next to their heading.
+// The main number is remaining quota. A forecast may expire before its measurement.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Popover } from '@base-ui/react/popover';
-import { init, use } from 'echarts/core';
-import { GaugeChart } from 'echarts/charts';
-import { CanvasRenderer } from 'echarts/renderers';
 import { createElement as createIcon, Info } from 'lucide';
 
-use([GaugeChart, CanvasRenderer]);
+
 
 function el(tag, cls, text) { const node = document.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; }
-const token = name => getComputedStyle(document.body).getPropertyValue('--ui-' + name).trim();
+
 
 // Base UI popover: real focus management, Escape and outside click, positioned by Floating UI.
 function InfoTip({ label, nodes }) {
@@ -30,26 +26,44 @@ function InfoTip({ label, nodes }) {
 export function mountQuota({ tr, page }) {
   const lang = tr ? 'tr-TR' : 'en-US';
   const words = tr ? {
-    info: 'Açıklama', limit: 'sınır', unlinked: 'Bağlı değil', unlinkedTitle: 'Kota kaynağı yok', unlinkedWhy: 'Claude Code kota yüzdesini kayıtlarına yazmaz. Terminaldeki Claude Code için bir kez şunu çalıştır; ayar değişmeden önce onayın sorulur:', unlinkedDesktop: 'Claude masaüstü uygulamasından kota verisi geldiği doğrulanmadı.', copy: 'Kopyala', copied: 'Kopyalandı', pace: 'hız', resetIn: 'Sıfırlanmaya', resetAt: 'sıfırlanma', fillsAt: 'Bu hızla dolma zamanı', now: 'şimdi', sampled: 'son ölçüm',
-    no_pace: 'Tahmin için yeterli geçmiş yok', ago: 'önce', lasts: 'Sıfırlanmaya kadar yeter', fills: 'Sıfırlanmadan dolabilir', full: 'Dolu', stale: 'Ölçüm eski',
-    reset: 'Sıfırlandı; yeni ölçüm bekleniyor', historical: 'Sıfırlanma zamanı bilinmiyor', ambiguous: 'Ölçümler çelişiyor', used: 'kullanıldı',
-    gaugeLabel: (agent, window, value) => `${agent} ${window}: yüzde ${value} kullanıldı`
+    info: 'Açıklama', limit: 'kota', left: 'kaldı', resetAt: 'Yenilenme', sampled: 'Son ölçüm',
+    unlinked: 'Bağlı değil', unlinkedTitle: 'Claude kotası', copy: 'Kopyala', copied: 'Kopyalandı',
+    unlinkedWhy: 'Claude Code kotasını görmek için terminalde durum satırını etkinleştir.',
+    unlinkedDesktop: 'Masaüstü uygulamasından ölçüm gelmeyebilir.',
+    lasts: 'Yeterli görünüyor', fills: 'Erken dolabilir', full: 'Dolu', stale: 'Yeni ölçüm bekleniyor',
+    reset: 'Süre doldu', historical: 'Yenilenme saati bilinmiyor', ambiguous: 'Kaynaklar uyuşmuyor',
+    codex: 'Codex yeni bir kota değeri yazdığında kayıtları yenile.',
+    claude: 'Terminalde Claude Code durum satırından yeni ölçüm bekleniyor.',
+    conflict: 'Kayıt incelemesindeki kaynakları kontrol et.',
+    historicalHint: 'Kayıtta yenilenme saati yok. Kalan kota hesaplanamadı.',
+    forecast: 'Tahmini dolum', details: 'Planlar ve token dağılımı', now: 'şimdi', ago: 'önce'
   } : {
-    info: 'About this', limit: 'limit', unlinked: 'Not connected', unlinkedTitle: 'No quota source', unlinkedWhy: 'Claude Code does not write its quota percentage to its logs. For Claude Code in a terminal, run this once; you are asked before any setting changes:', unlinkedDesktop: 'Quota data from the Claude desktop app is not confirmed.', copy: 'Copy', copied: 'Copied', pace: 'pace', resetIn: 'Resets in', resetAt: 'reset', fillsAt: 'At this pace it fills at', now: 'now', sampled: 'last sample',
-    no_pace: 'Not enough history for a forecast', ago: 'ago', lasts: 'Lasts until the reset', fills: 'May fill before the reset', full: 'Full', stale: 'Sample is old',
-    reset: 'Reset; waiting for a new sample', historical: 'Reset time unknown', ambiguous: 'Samples disagree', used: 'used',
-    gaugeLabel: (agent, window, value) => `${agent} ${window}: ${value} percent used`
+    info: 'About this', limit: 'limit', left: 'left', resetAt: 'Resets', sampled: 'Last reading',
+    unlinked: 'Not connected', unlinkedTitle: 'Claude limits', copy: 'Copy', copied: 'Copied',
+    unlinkedWhy: 'Enable the status line in your terminal to see Claude Code limits.',
+    unlinkedDesktop: 'Claude Desktop may not supply readings.',
+    lasts: 'On track', fills: 'May run out', full: 'Full', stale: 'Awaiting a reading',
+    reset: 'Window ended', historical: 'Reset time unknown', ambiguous: 'Conflicting sources',
+    codex: 'Refresh after Codex logs a new quota reading.',
+    claude: 'Waiting for the Claude Code status line in your terminal.',
+    conflict: 'Check the sources in Record review.',
+    historicalHint: 'This reading has no reset time. Remaining quota is unknown.',
+    forecast: 'Estimated to run out', details: 'Plans and token breakdown', now: 'now', ago: 'ago'
   };
   const strip = el('section', 'ws-quota-gauges');
   strip.hidden = true;
-  page.prepend(strip);
+  const live = document.getElementById('usage-live');
+  page.prepend(live, strip);
+  const extra = el('details', 'ws-quota-details');
+  extra.append(el('summary', '', words.details), document.getElementById('usage-plans'), document.getElementById('usage-mix'));
+  page.append(extra);
   const time = value => new Date(value).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
   const day = value => new Date(value).toLocaleDateString(lang, { weekday: 'short', day: 'numeric', month: 'short' });
   const span = ms => {
     const minutes = Math.max(0, Math.round(ms / 60000)), d = Math.floor(minutes / 1440), h = Math.floor(minutes % 1440 / 60), m = minutes % 60;
-    return tr ? (d ? `${d} g ${h} sa` : h ? `${h} sa ${m} dk` : `${m} dk`) : (d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`);
+    return tr ? (d ? `${d} g ${h} sa` : h ? (m ? `${h} sa ${m} dk` : `${h} sa`) : `${m} dk`) : (d ? `${d}d ${h}h` : h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`);
   };
-  const charts = [];
+  const percent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 1 });
   let windows = [], claudeUnlinked = false;
 
   function stateText(row) {
@@ -57,7 +71,7 @@ export function mountQuota({ tr, page }) {
     if (row.state === 'fills_before_reset') return [words.fills, 'warn'];
     if (row.state === 'full' || row.used_percent >= 100) return [words.full, 'warn'];
     if (row.state === 'lasts_until_reset') return [words.lasts, 'ok'];
-    return [words[row.state] || words.stale, 'muted'];
+    return ['', 'muted'];
   }
 
   function card(row) {
@@ -70,17 +84,29 @@ export function mountQuota({ tr, page }) {
     who.append(el('i', 'ws-swatch ws-swatch-' + (row.agent === 'claude-code' ? 'agent-claude' : 'agent-codex')), el('span', '', agent));
     title.append(el('strong', '', windowName + ' ' + words.limit), who);
     const [label, tone] = stateText(row);
-    head.append(title, el('span', 'ws-gauge-state ' + tone, label));
+    head.append(title);
+    if (label) head.append(el('span', 'ws-gauge-state ' + tone, label));
     const gauge = el('div', 'ws-gauge');
-    const used = !['reset', 'stale', 'historical', 'ambiguous'].includes(row.state) && Number.isFinite(row.used_percent) ? Math.round(row.used_percent * 10) / 10 : null;
-    gauge.setAttribute('role', 'img');
-    gauge.setAttribute('aria-label', used === null ? agent + ' ' + windowName + ': ' + label : words.gaugeLabel(agent, windowName, used.toLocaleString(lang)));
-    const track = el('div', 'ws-track'), bar = el('div', 'ws-track-bar'), marks = el('div', 'ws-track-marks');
-    track.append(bar, marks);
-    const alert = el('p', 'ws-gauge-alert'); alert.hidden = true;
-    const meta = el('p', 'ws-gauge-meta');
-    box.append(head, gauge, track, alert, meta);
-    return { box, row, gauge, bar, marks, alert, meta, used, tone };
+    const known = !['reset', 'stale', 'historical', 'ambiguous'].includes(row.state) && Number.isFinite(row.used_percent);
+    const left = known ? Math.max(0, Math.min(100, 100 - row.used_percent)) : null;
+    const hint = row.state === 'ambiguous' ? words.conflict : row.state === 'historical' ? words.historicalHint : row.agent === 'claude-code' ? words.claude : words.codex;
+    gauge.setAttribute('role', 'group');
+    gauge.setAttribute('aria-label', [agent, windowName, known ? percent.format(left/100) + ' ' + words.left : label].join(' '));
+    if (known) {
+      const meter = el('progress', 'ws-remaining');
+      meter.max = 100;
+      meter.value = left;
+      meter.setAttribute('aria-label', gauge.getAttribute('aria-label'));
+      const value = el('div', 'ws-quota-value');
+      value.append(el('strong', '', percent.format(left/100)), el('span', '', words.left));
+      gauge.append(value, meter);
+      box.classList.toggle('is-low', left <= 10 || tone === 'warn');
+    } else {
+      gauge.append(el('p', 'ws-quota-hint', hint));
+    }
+    const reset = el('p', 'ws-reset-time'), alert = el('p', 'ws-gauge-alert'), meta = el('p', 'ws-gauge-meta');
+    box.append(head, gauge, reset, alert, meta);
+    return { box, row, reset, alert, meta, known };
   }
 
   // Claude Code keeps no quota percentage in its logs. Say so where its card would be, with the one
@@ -90,7 +116,7 @@ export function mountQuota({ tr, page }) {
     who.append(el('i', 'ws-swatch ws-swatch-agent-claude'), el('span', '', 'Claude Code'));
     title.append(el('strong', '', words.unlinkedTitle), who);
     head.append(title, el('span', 'ws-gauge-state muted', words.unlinked));
-    const body = el('div', 'ws-unlinked-body'), command = el('div', 'ws-unlinked-command'), code = el('code', '', 'pler statusline --install'), copy = el('button', '', words.copy);
+    const body = el('div', 'ws-unlinked-body'), command = el('div', 'ws-unlinked-command'), code = el('code', '', 'roodof statusline --install'), copy = el('button', '', words.copy);
     copy.type = 'button';
     copy.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(code.textContent); copy.textContent = words.copied; setTimeout(() => { copy.textContent = words.copy; }, 1600); }
@@ -103,71 +129,38 @@ export function mountQuota({ tr, page }) {
   }
 
   function paint(item, now = Date.now()) {
-    const { row, bar, marks, meta } = item;
-    const reset = Date.parse(row.resets_at), full = Date.parse(row.full_at), sample = Date.parse(row.at);
-    bar.replaceChildren(); marks.replaceChildren();
-    const lines = [];
-    item.alert.hidden = true;
-    if (item.used !== null && Number.isFinite(reset) && reset > now) {
-      // The track is the time left until the reset; the warm part is the time it would be full.
-      const fill = Number.isFinite(full) && full > now && full < reset && row.state === 'fills_before_reset' ? (full - now) / (reset - now) : null;
-      const used = el('span', 'ws-track-fill');
-      used.style.setProperty('--to', fill === null ? '100%' : (fill * 100).toFixed(1) + '%');
-      bar.append(used);
-      if (fill !== null) { const blocked = el('span', 'ws-track-blocked'); blocked.style.setProperty('--from', (fill * 100).toFixed(1) + '%'); bar.append(blocked); }
-      const start = el('span', '', words.now), end = el('span', '', words.resetAt + ' ' + (reset - now > 864e5 ? day(reset) + ' ' : '') + time(reset));
-      marks.append(start, end);
-      item.alert.hidden = fill === null;
-      if (fill !== null) {
-        const tick = el('span', 'ws-track-tick'); tick.style.setProperty('--at', (fill * 100).toFixed(1) + '%'); bar.append(tick);
-        item.alert.textContent = words.fillsAt + ' ~' + time(full) + ' (' + span(full - now) + ')';
-      }
-      lines.push(words.resetIn + ' ' + span(reset - now));
+    const { row, reset, alert, meta, known } = item;
+    const end = Date.parse(row.resets_at), full = Date.parse(row.full_at), sample = Date.parse(row.at);
+    const when = at => (new Date(at).toDateString() === new Date(now).toDateString() ? '' : day(at) + ' ') + time(at);
+    reset.hidden = !Number.isFinite(end) || end <= now;
+    if (!reset.hidden) reset.textContent = words.resetAt + ' · ' + when(end) + ' (' + span(end - now) + ')';
+    alert.hidden = !(known && row.state === 'fills_before_reset' && full > now && full < end);
+    if (!alert.hidden) alert.textContent = words.forecast + ' · ' + when(full);
+    meta.hidden = !Number.isFinite(sample);
+    if (!meta.hidden) {
+      const age = now - sample < 60000 ? words.now : span(now - sample) + ' ' + words.ago;
+      meta.textContent = words.sampled + ' · ' + when(sample) + ' · ' + age;
     }
-    if (item.used !== null && Number.isFinite(row.percent_per_hour)) lines.push(words.pace + ' ' + (tr ? 'saatte %' : '') + row.percent_per_hour.toLocaleString(lang, { maximumFractionDigits: 1 }) + (tr ? '' : '%/hour'));
-    else if (item.used !== null && Number.isFinite(row.percent_per_day)) lines.push(words.pace + ' ' + (tr ? 'günde %' : '') + row.percent_per_day.toLocaleString(lang, { maximumFractionDigits: 1 }) + (tr ? '' : '%/day'));
-    if (Number.isFinite(sample)) lines.push(words.sampled + ' ' + span(now - sample) + ' ' + words.ago);
-    meta.textContent = lines.join(' · ');
   }
 
+  const current = row => typeof quotaWindowNow === 'function' ? quotaWindowNow(row) : row;
+  let items = [];
   function draw() {
-    for (const chart of charts.splice(0)) chart.dispose();
-    const items = windows.map(row => card(current(row)));
+    items = windows.map(row => card(current(row)));
     strip.replaceChildren(...items.map(item => item.box), ...(claudeUnlinked && items.length ? [unlinked()] : []));
     strip.hidden = !items.length;
     document.body.classList.toggle('has-unlinked-agent', claudeUnlinked && items.length > 0);
     document.body.classList.toggle('has-quota-gauges', items.length > 0);
-    const animation = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    for (const item of items) {
-      const chart = init(item.gauge, null, { renderer: 'canvas' });
-      const color = item.tone === 'warn' ? token('warning') : item.tone === 'ok' ? token('text') : token('muted');
-      chart.setOption({
-        animation, animationDuration: 900, animationEasing: 'cubicOut',
-        series: [{
-          type: 'gauge', startAngle: 210, endAngle: -30, min: 0, max: 100, radius: '96%', center: ['50%', '58%'],
-          progress: { show: item.used !== null, roundCap: true, width: 10, itemStyle: { color } },
-          axisLine: { roundCap: true, lineStyle: { width: 10, color: [[1, token('raised')]] } },
-          pointer: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false }, anchor: { show: false },
-          title: { show: true, offsetCenter: [0, '34%'], color: token('muted'), fontSize: 12, fontFamily: 'Segoe UI' },
-          detail: { valueAnimation: animation, offsetCenter: [0, '-2%'], color: token('text'), fontSize: 28, fontWeight: 600, fontFamily: 'Segoe UI',
-            formatter: value => item.used === null ? '—' : (tr ? '%' : '') + Number(value).toLocaleString(lang, { maximumFractionDigits: 1 }) + (tr ? '' : '%') },
-          data: [{ value: item.used ?? 0, name: item.used === null ? '' : words.used }]
-        }]
-      });
-      charts.push(chart);
-      paint(item);
-    }
-    draw.items = items;
+    for (const item of items) paint(item);
   }
 
-  const current = row => typeof quotaWindowNow === 'function' ? quotaWindowNow(row) : row;
   function refreshClock() {
     if (strip.hidden || document.body.dataset.screen !== 'quota') return;
-    if (windows.some((row, index) => current(row).state !== draw.items?.[index]?.row.state)) draw();
-    else for (const item of draw.items || []) paint(item);
+    if (windows.some((row, index) => current(row).state !== items[index]?.row.state)) draw();
+    else for (const item of items) paint(item);
   }
   setInterval(refreshClock, 30000);
-  new ResizeObserver(() => charts.forEach(chart => chart.resize())).observe(strip);
+  document.addEventListener('visibilitychange', refreshClock);
 
   // Notes become an ⓘ beside the section heading. The text is unchanged; it waits one click away.
   function tuck(section) {
@@ -185,10 +178,11 @@ export function mountQuota({ tr, page }) {
       const outlook = data?.outlook || [], codex = outlook.filter(row => row.agent !== 'claude-code'), claude = outlook.filter(row => row.agent === 'claude-code');
       const rows = [...(codex.length ? codex : data?.quota?.latest || []), ...claude];
       windows = rows;
-      claudeUnlinked = data?.claude_statusline === false && !claude.length && !rows.some(row => row.agent === 'claude-code');
+      extra.hidden = ['usage-plans', 'usage-mix'].every(id => document.getElementById(id).hidden);
+      claudeUnlinked = data?.sources?.claude_files > 0 && data?.claude_statusline === false && !claude.length && !rows.some(row => row.agent === 'claude-code');
       draw();
       for (const id of ['usage-quota', 'usage-plans', 'usage-mix']) tuck(document.getElementById(id));
     },
-    resize() { refreshClock(); charts.forEach(chart => chart.resize()); }
+    resize: refreshClock
   };
 }

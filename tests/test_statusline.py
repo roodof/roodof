@@ -50,6 +50,14 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(statusline.line(data, found, 'tr'), 'bağlam %37 · 5 saat %24 · hafta %41')
         self.assertEqual(statusline.line(data, found, 'en'), 'ctx 37% · 5h 24% · week 41%')
 
+    def test_unchanged_quota_can_be_reconfirmed_only_by_a_real_status_update(self):
+        found = {'300': [20, 5000]}
+        self.assertTrue(statusline.record(found, self.temp, now=1000))
+        self.assertFalse(statusline.record(found, self.temp, now=1599))
+        self.assertFalse(statusline.record({}, self.temp, now=1600))
+        self.assertTrue(statusline.record(found, self.temp, now=1600))
+        self.assertEqual([x[0].timestamp() for x in statusline.samples(self.temp)], [1000, 1600])
+
     def test_no_limits_no_file_and_a_plain_line(self):
         self.assertEqual(statusline.limits(dict(model=dict(id='x'))), {})
         self.assertFalse(statusline.record({}, self.temp))

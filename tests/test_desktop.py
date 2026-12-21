@@ -12,6 +12,26 @@ from pler.server import Server
 
 
 class DesktopTests(unittest.TestCase):
+    def test_desktop_starts_a_scan_during_window_load_only_for_real_logs(self):
+        from pler.cli import _serve_once
+        for prepared, state, expected in ((None, 'idle', 1), (Mock(), 'idle', 0), (None, 'scanning', 0)):
+            with self.subTest(state=state, custom=prepared is not None):
+                server = Mock(next_data_dir=None)
+                server.dashboard.state = state
+                order = []
+                server.dashboard.refresh.side_effect = lambda: order.append('scan')
+                server.serve_forever.side_effect = lambda: order.append('serve')
+                child = Mock()
+                child.process.poll.return_value = None
+                def open_window(instance):
+                    order.append('window')
+                    return child
+                with patch('pler.server.Server', return_value=server), patch('pler.desktop.Window', open_window), \
+                     patch('pler.update_worker.startup_ready'), patch('builtins.print'):
+                    _serve_once(0, False, 'en', prepared, True)
+                self.assertEqual(order, ['window'] + ['scan'] * expected + ['serve'])
+                child.close.assert_called_once()
+
     def test_update_health_retries_desktop_loading_instead_of_rolling_back_immediately(self):
         from pler.update_worker import healthy
         child = Mock(); child.poll.return_value = None

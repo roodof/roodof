@@ -25,9 +25,11 @@ See what Claude Code and Codex used, from their own logs on your computer: token
 - **Agent data stays local.** The app works on this computer only (`127.0.0.1`) and analyses usage offline. The optional update check sends no agent records or project data.
 - **Agent logs stay unchanged.** Roodof keeps a metadata cache. Prompts, replies, commands and tool output never reach the page or the cache.
 
-## Get started on Windows
+## Windows quick start
 
-1. Download **[Roodof-Setup-0.9.32.exe](https://roodof.com/downloads/Roodof-Setup-0.9.32.exe)**. It installs for your user only: no administrator rights and no separate Python needed.
+> **Already using Roodof?** Open **Settings → General → Updates** to check for 0.9.33. Usage and account limits appear while Git history loads.
+
+1. Download **[Roodof-Setup-0.9.33.exe](https://roodof.com/downloads/Roodof-Setup-0.9.33.exe)**. It installs for your user only: no administrator rights and no separate Python needed.
 2. The installer is not code-signed yet, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** if you trust the download. The file sizes and SHA-256 hashes are listed on [roodof.com](https://roodof.com/).
 3. Open Roodof from Start or the desktop shortcut and choose **See your sessions**. If nothing appears, widen the filters or use **Add a log folder** (for example a running WSL distribution).
 
@@ -55,9 +57,11 @@ Search by project, model or session code. Sort by last activity, start, tokens, 
 
 ### Account limits
 
-![Account limits with quota status and recorded usage compared with plan prices](docs/screenshots/account-limits.jpg)
+![Remaining quota, reset times and latest readings in the 0.9.33 demo](docs/screenshots/limits-033-en.png)
 
-Shows where your 5-hour and weekly quotas were last and whether they fill before they reset at the current pace. Codex writes its quota to its logs. Claude Code does not, so run `roodof statusline --install` once in a terminal to record it. This works with terminal Claude Code on Pro and Max plans. You can also compare recorded usage at API list prices with your plan's monthly price.
+In 0.9.33, each bar shows how much quota is **left**. Check the reset time and the timestamp of the last reading. An expired forecast disappears without hiding a recent reading. After a reset or an expired reading, Roodof waits for new data.
+
+Choose **Read logs again** for a one-time check or **Watch for new readings** to keep checking while the app is open. Codex supplies readings through local logs. For Claude Code, run `roodof statusline --install` once in a terminal. Token activity alone cannot tell Roodof your remaining allowance. Expand **Plans and token breakdown** for the cost comparison.
 
 ### My work and record review
 

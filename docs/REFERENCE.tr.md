@@ -4,7 +4,7 @@
 
 Ayrıntılı davranış, terminal komutları ve veri kuralları. Ekran görüntülü kısa tanıtım için [README](../README.tr.md).
 
-> `roodof` komutunu kullan (taşınabilir Windows paketinde `Roodof.cmd`). 0.9.32'de veri klasörü (`%LOCALAPPDATA%\pler`) ve ortam değişkenleri (`PLER_*`) hâlâ Roodof'un eski iç adını taşır; yakın bir sürümde verilerin taşınarak Roodof adlarına geçecek.
+> 0.9.33 adayında `roodof` komutunu kullan. Taşınabilir pakette karşılığı `Roodof.cmd` dosyasıdır. Veri klasörü `%LOCALAPPDATA%\pler`, ortam değişkenleri `PLER_*` olarak kalır. İlk kullanım raporu Git incelemesi devam ederken açılabilir. İnceleme bitince Git sonuçları eklenir.
 
 ## Kurulum
 
@@ -90,7 +90,7 @@ Alternatif olarak Roodof'i WSL içinde çalıştırıp Windows kayıt klasörler
 
 - **Durumun:** Kayıtlardan çıkan, dayanağı yanında yazan gözlemler. Örneğin uzun oturumlarda her model çağrısının kısa oturumlara göre kaç kat token harcadığı, ya da harcamanın çoğunun tek bir oturumda toplanması.
 - **Kota:** Codex'in ve Claude Code'un 5 saatlik ve haftalık kotasının en son nerede olduğu, mevcut hızla sıfırlanmadan dolup dolmayacağı. Claude Code için bir kez [durum satırını](#claude-code-kotası) açman gerekir.
-- **Kota uyarısı:** Bir sınır dolduğunda ya da mevcut hızla sıfırlanmadan bir saat içinde (haftalık sınırda bir gün içinde) dolacaksa sayfanın üstünde uyarı çıkar. **Kotayı canlı izle** açık sayfanın kayıtları 5 dakikada bir yeniden okumasını sağlar; sen yazarken ya da bir pencere açıkken okumaz. Her okuma biraz işlemci zamanı kullanır (bu bilgisayarın büyük geçmişinde değişiklik yoksa yaklaşık 1 sn, bir ajan yazdıktan sonra 10–13 sn). **Masaüstü bildirimleri** tarayıcı izin verdikten sonra her yeni uyarıyı bir kez gösterir. İki seçim de yalnız bu tarayıcıda hatırlanır.
+- **Yeni ölçümleri izle** seçeneği son yerel logları ve Claude durum satırı dosyasını üç saniyede bir kontrol eder. Her turda sırayla en fazla 32 eski dosyaya da bakar. Beş dakikada bir tüm kaynakları tarar. Düzenleme sırasında, açık iletişim kutularında ve devam eden okumalarda duraklar. Anında tarama için **Kayıtları yenile** düğmesini kullan. Tarayıcı bildirimleri isteğe bağlıdır. Kota dolduğunda veya bir saat içinde dolması beklendiğinde uyarı çıkar. Haftalık kotada bu süre bir gündür.
 - **Toplamlar:** Token bileşimi: yeni girdi, önbellekten okunan, önbelleğe yazılan ve çıktı. Önbellek dışı miktar ayrıca yazılır, çünkü ajan tokenlarının büyük kısmı aynı bağlamın yeniden okunmasıdır.
 - **Projeler, modeller, oturumlar:** Oturumlar git deposuna göre gruplanır. Geçici klasörlerdeki oturumlar tek bir grupta toplanır.
 - **Oturumlarını bul:** Proje, model veya kısa oturum koduyla ara. En son etkinlik, başlangıç, token kullanımı ya da hata ve kesinti sayısına göre sırala. Her satırın kendine ait kodu, başlangıcı ve son etkinliği vardır.
@@ -148,7 +148,7 @@ roodof statusline --install
 
 - **Ne olur:** Claude Code'un `settings.json` dosyasına hangi satırın ekleneceği gösterilir ve onayın sorulur. Önce dosyanın bir yedeği alınır.
 - **Mevcut durum satırın varsa:** Ona dokunulmaz. Kendi betiğinden Roodof'e nasıl veri verebileceğin yazılır.
-- **Sonrasında:** Claude Code'un alt satırında `bağlam %37 · 5 saat %24 · hafta %41` gibi bir satır görünür. Roodof bu satırdan yalnız kota yüzdelerini ve sıfırlanma zamanlarını, değiştiklerinde önbellek klasörüne yazar; konuşma, klasör ve oturum bilgisi saklanmaz.
+- **Sonrasında:** Claude Code'un alt satırında `bağlam %37 · 5 saat %24 · hafta %41` gibi bir satır görünür. Roodof bu satırdan yalnız kota yüzdelerini ve sıfırlanma zamanlarını, değiştiklerinde veya en az on dakika sonra aynı değerler tekrar geldiğinde önbellek klasörüne yazar; konuşma, klasör ve oturum bilgisi saklanmaz.
 - **Ekranda:** Claude Code kotası Codex'inki gibi "ne zaman dolar" tahminiyle görünür.
 - **Geri almak için:** `roodof statusline --remove`
 
@@ -192,7 +192,7 @@ Roodof'i kaldırmak özel veri klasörünü kendiliğinden silmez. Arşivin öze
 
 ## Güven ve veri kalitesi
 
-Ekran tarihli bir anlık görüntü gösterir. Kısa pencerelerde 30 dakikadan, günlük/haftalık pencerelerde 24 saatten eski ölçümlerden tahmin çıkarılmaz. Bunlar sağlayıcının kuralları değil, Roodof'in temkinli güncellik sınırlarıdır. Sıfırlanma veya tahmini dolma zamanı geçtiyse güncel doluluk bilinmiyor diye gösterilir. Açık sayfa bu etiketleri kendi saatiyle günceller; hesabı sorgulamaz. Kayıtları yalnız **Kayıtları yeniden oku** ile ya da **Kotayı canlı izle** açıkken yeniden okur.
+Çubuk son geçerli ölçüme göre kalan yüzdeyi gösterir. Bir günden kısa dönemlerde ölçüm 30 dakika, günlük ve haftalık dönemlerde 24 saat geçerlidir. Yenilenme saati geçmişse, bilinmiyorsa veya kaynaklar çelişiyorsa güncel yüzde gösterilmez. Tahmini dolum saati geçtiğinde yalnızca tahmin kaldırılır. Kota bilgisi içermeyen token kayıtları ölçümü yenilemez. Etiketler her 30 saniyede bir güncellenir. Roodof kota için sağlayıcı hesabını sorgulamaz.
 
 Tamamen okunamayan Claude Code ve Codex dosyaları sayılır. Bozuk JSON, geçersiz kayıt kimliği veya yarım kalmış son satır varsa sağlam satırlar korunur; toplamın eksik olabileceği belirtilir. Her iki ajanın dosyası önbellekten okunurken de uyarı korunur. Hiç kayıt olmaması ile eksik okuma ayrılır. Geçersiz kota sayıları reddedilir. Bulunan dosya sayısı, her konuşma satırının geçerli veya her ajan sürümünün desteklendiği anlamına gelmez.
 

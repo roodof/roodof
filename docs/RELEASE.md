@@ -1,3 +1,21 @@
+# Roodof 0.9.33 — Windows erken beta, 21 Aralık 2026
+
+İlk kullanım raporu Git incelemesini beklemeden açılıyor. Hesap kotalarında kalan yüzde, yenilenme saati ve son ölçüm zamanı birlikte gösteriliyor. Dolum tahmininin süresi geçince güncel bir ölçüm korunuyor. Yeni ölçüm yoksa veya kota yenilendiyse uygulama kalan miktarı tahmin etmiyor.
+
+“Yeni ölçümleri izle” açıkken son dosyalar, sırayla daha eski dosyalar ve Claude durum satırı günlüğü kontrol ediliyor. Claude Code aynı değeri yeniden gönderirse en erken 10 dakika sonra tekrar kaydediliyor. Veri dizini, arşiv biçimi ve kullanıcının izleme tercihi korunuyor.
+
+## Doğrulama
+
+- İki sürümde aynı 449 log, 57 oturum ve sıfır atlanan dosya. Test sırasında değişen iki dosya hariç tutuldu. Önbellekli ilk rapor 21,22 sn → 11,94 sn, boş önbellekte 48,14 sn → 37,81 sn. Her iki karşılaştırmada oturum bazında token ve çağrı sayıları eşleşti. Süreler tek bilgisayarda tarama başlangıcından rapor hazırlanana kadar ölçüldü. Masaüstü pencere açılışı bu süreye dahil değil.
+- Tekrarlanan Codex yanıtı bir kez sayıldı. Sadece Claude kota günlüğüne gelen ölçüm, açık hesap kotaları ekranını yeniledi. Elle yenileme toplamı korudu.
+- Türkçe ve İngilizce ekranlar 390, 1000 ve 1366 piksel genişliklerinde kontrol edildi. Güncel örnekler Türkçe ve İngilizce README dosyalarında.
+
+## Yayın durumu
+
+0.9.32 sürümünden geçmek için Ayarlar → Genel → Güncellemeler bölümünü açın. Güncelleme bilgileri mevcut güven anahtarıyla imzalanır. Windows kurucusunda yayıncı imzası yoktur. Uygulama verileri ve kayıtlı tercihler korunur. Arşivdeki sürümler kendi tarihleriyle aşağıda yer alır.
+
+---
+
 # Roodof 0.9.29 — ürün adı değişikliği
 
 Site V13 ve GitHub ön sürümü yayımlandı. Canlı 19 indirme (16 eski), yeni Roodof adresleri ve EN/TR sayfalar doğrulandı. Kanıt: ../../reports/rebrand-roodof-v1/REPORT.md.

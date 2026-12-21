@@ -12,10 +12,10 @@ try{
  await page.evaluate(()=>{const now=Date.now();usageState.data.outlook=[{agent:'codex',window_minutes:300,state:'full',used_percent:100,at:new Date(now).toISOString(),resets_at:new Date(now+1000).toISOString()}];renderUsage(usageState.data);});
  await page.waitForFunction(()=>document.querySelector('.ws-gauge-state')?.textContent==='Full');
  console.log('Full gauge seen');await page.clock.fastForward(31000);console.log('Clock advanced');
- await page.waitForFunction(()=>document.querySelector('.ws-gauge-state')?.textContent==='Reset; waiting for a new sample');
+ await page.waitForFunction(()=>document.querySelector('.ws-gauge-state')?.textContent==='Window ended');
  assert.ok(!(await page.locator('.ws-gauge').first().getAttribute('aria-label')).includes('100'));
  await page.evaluate(()=>{usageState.data.outlook[0]={...usageState.data.outlook[0],state:'stale',used_percent:71,resets_at:new Date(Date.now()+3600000).toISOString(),at:new Date(Date.now()-3600000).toISOString()};renderUsage(usageState.data);});
- await page.waitForFunction(()=>document.querySelector('.ws-gauge-state')?.textContent==='Sample is old');
+ await page.waitForFunction(()=>document.querySelector('.ws-gauge-state')?.textContent==='Awaiting a reading');
  assert.ok(!(await page.locator('.ws-gauge').first().getAttribute('aria-label')).includes('71'));
  console.log('Quota assertions passed');await page.locator('[data-route=overview]').click();
  await page.evaluate(()=>{usageState.data.filters.days=7;Object.assign(usageState.data.dated_usage,{since:'2026-10-31T12:00:00Z',cutoff:'2026-11-07T12:00:00Z'});usageState.data.timeline={unit:'hour_utc',rows:[['2026-10-31T13:00:00Z','codex',100,1],['2026-11-07T11:00:00Z','claude-code',200,1]]};renderUsage(usageState.data);});

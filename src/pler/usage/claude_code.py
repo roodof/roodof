@@ -243,6 +243,7 @@ def read(paths, skipped=None, cache=None, access=None, archive=None):
     projects, branches, source_paths = defaultdict(set), defaultdict(set), defaultdict(set)
     if access is not None: access.read_phase()
     live=discovery.unique(paths)
+    live_paths = {str(value) for value in live}
     replay=archive.replay('claude-code') if archive is not None else []
     for original in live+discovery.unique(replay):
         input_limits.checkpoint()
@@ -251,7 +252,7 @@ def read(paths, skipped=None, cache=None, access=None, archive=None):
             note_file_issue(skipped,original,'ReadLimitExceeded');continue
         admitted=False
         path=original
-        archived=str(original) not in {str(value) for value in live}
+        archived=str(original) not in live_paths
         rows=archive.rows('claude-code',path) if archived else None
         if not archived:
             path=discovery.local(path,skipped,access)

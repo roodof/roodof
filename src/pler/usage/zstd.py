@@ -186,7 +186,7 @@ def _optional_chunks(module,source,maximum,chunk_size):
         if source.read(1):raise ValueError('zstd: unconsumed compressed data')
 
 
-def iter_chunks(stream,*,max_output,max_input,chunk_size=65536):
+def iter_chunks(stream,*,max_output,max_input,chunk_size=256*1024):
     """Bounded compressed reads and decoded chunks; no backend may bypass frame/byte limits.
 
     Native decoders stream. The compatibility Python decoder retains its bounded

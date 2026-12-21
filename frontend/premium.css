@@ -43,13 +43,20 @@ body.workspace-redesign{--body:'Segoe UI Variable Text','Segoe UI',system-ui,san
 .workspace-redesign :is(.first-use-options,.first-use-guidance,.search-recovery-more,#usage-work-details-editor,.work-followups,.wb-work-scope,.ws-coverage,#usage-quality-details,.source-automatic,.source-guidance,.budget-help,.ws-export-options,.session-title-status,.wb-record-fields,.wb-provenance,.work-link-privacy,.usage-reedit details)[open]>summary::before{transform:rotate(45deg)}
 
 /* Limits page: an agent with no quota source gets its own card and the one step that connects it. */
-.ws-gauge-card.is-unlinked{display:flex;flex-direction:column;border-style:dashed}
+.ws-gauge-card.is-unlinked{display:flex;flex-direction:column;border-style:dashed;grid-column:1/-1}
+@media(min-width:1000px){
+  .ws-gauge-card.is-unlinked{display:grid;grid-template-columns:minmax(160px,1fr) 3fr;gap:24px;align-items:center}
+  .ws-gauge-card.is-unlinked .ws-gauge-head{display:grid}
+  .ws-gauge-card.is-unlinked .ws-gauge-state{display:none}
+  .is-unlinked .ws-unlinked-body{padding:0;grid-template-columns:1fr minmax(310px,40%);gap:4px 16px}
+  .ws-unlinked-command{grid-area:1/2/3/3}
+}
 .ws-gauge-card.is-unlinked:hover{background:var(--ui-surface)}
 .ws-unlinked-body{flex:1;display:grid;align-content:center;gap:10px;padding:18px 0 6px}
 .ws-unlinked-body p{margin:0;font-size:var(--ui-label-size);line-height:1.55;color:var(--ui-secondary)}
 .ws-unlinked-body p.is-muted{color:var(--ui-muted)}
 .ws-unlinked-command{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 11px;border:1px solid var(--ui-border);border-radius:7px;background:var(--ui-canvas)}
-.ws-unlinked-command code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.5 var(--mono);color:var(--ui-text);user-select:all}
+.ws-unlinked-command code{flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal;font:500 12px/1.5 var(--mono);color:var(--ui-text);user-select:all}
 .workspace-redesign .ws-unlinked-command button{flex:none;min-height:26px;padding:0 10px;font-size:var(--ui-label-size)}
 .has-unlinked-agent.has-quota-gauges #usage-quota{display:none}
 
