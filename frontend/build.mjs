@@ -1,5 +1,6 @@
 import './check-design.mjs';
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 // Sonner adds its stylesheet with a <style> element at import. The app's CSP allows only its own
@@ -13,7 +14,9 @@ const noInjectedStyles = {name:'no-injected-styles', setup(context) {
     return {contents: source.replace('function __insertCSS(code) {', 'function __insertCSS(code) { return;'), loader:'js'};
   });
 }};
-const bundled = await build({entryPoints:['workspace.js'], bundle:true, minify:true, format:'iife', target:'chrome120', outfile:'../src/pler/web/workspace.js', legalComments:'eof', metafile:true, plugins:[noInjectedStyles]});
+const bundled = await build({entryPoints:['workspace.js'], bundle:true, minify:true, format:'iife', target:'chrome120', outfile:'../src/pler/web/workspace.js', legalComments:'eof',
+  // Library templates keep raw line ends with trailing blanks; as ordinary strings the text is the same and the output stays clean.
+  supported:{'template-literal':false}, metafile:true, plugins:[noInjectedStyles]});
 // Every package esbuild actually bundled needs its license notice; a new dependency cannot be missed.
 const packages = new Set();
 for (const file of Object.keys(bundled.metafile.inputs)) {
@@ -28,8 +31,25 @@ const notices = await Promise.all([...packages].sort().map(async name => {
 }));
 await writeFile('../src/pler/web/THIRD-PARTY.txt', notices.join('\n\n'));
 
-await writeFile('../src/pler/web/sessions-grid.css', (await readFile('node_modules/tabulator-tables/dist/css/tabulator_simple.min.css','utf8'))+'\n'+await readFile('sessions-grid.css','utf8'));
+// The last rule of each stylesheet; index.html reads it to know that the whole file arrived.
+const mark=name=>`\n:root{--loaded-${name}:1}\n`;
+await writeFile('../src/pler/web/sessions-grid.css', (await readFile('node_modules/tabulator-tables/dist/css/tabulator_simple.min.css','utf8'))+'\n'+await readFile('sessions-grid.css','utf8')+mark('sessions-grid'));
 
 const tokens=JSON.parse(await readFile('tokens.json','utf8'));
 const declarations=Object.entries(tokens).map(([name,value])=>`  --ui-${name}: ${value};`).join('\n');
-await writeFile('../src/pler/web/workspace.css', ':root{\n'+declarations+'\n}\n'+await readFile('node_modules/sonner/dist/styles.css','utf8')+'\n'+await readFile('node_modules/driver.js/dist/driver.css','utf8')+'\n'+await readFile('workspace.css','utf8')+'\n'+await readFile('premium.css','utf8'));
+await writeFile('../src/pler/web/workspace.css', ':root{\n'+declarations+'\n}\n'+await readFile('node_modules/sonner/dist/styles.css','utf8')+'\n'+await readFile('node_modules/driver.js/dist/driver.css','utf8')+'\n'+await readFile('workspace.css','utf8')+'\n'+await readFile('premium.css','utf8')+mark('workspace'));
+
+// Pin exactly the bytes served by assets.load, including scripts that are not bundled.
+// The browser checks the same digest if an otherwise valid response ends early.
+const web = new URL('../src/pler/web/', import.meta.url);
+const index = new URL('index.html', web);
+let html = (await readFile(index, 'utf8')).replace(/\r\n/g, '\n');
+const scripts = [...html.matchAll(/<script src="\/([\w.-]+\.js)"(?: integrity="[^"]*")? defer><\/script>/g)];
+if (!scripts.length) throw new Error('No application scripts in index.html');
+for (const [tag, name] of scripts) {
+  const text = (await readFile(new URL(name, web), 'utf8')).replace(/\r\n/g, '\n');
+  if (!text.trim()) throw new Error('Empty script: ' + name);
+  const hash = createHash('sha256').update(text).digest('base64');
+  html = html.replace(tag, '<script src="/'+name+'" integrity="sha256-'+hash+'" defer></script>');
+}
+await writeFile(index, html);

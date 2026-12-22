@@ -30,6 +30,24 @@ Use `.qa-venv\Scripts\python.exe` on Windows or `.qa-venv/bin/python` on macOS/L
 
 Do not put the source tree on the installed run's `PYTHONPATH`. A passing import from `src/` does not validate the installed wheel.
 
+## Browser checks with invented data
+
+`python tools/review_fixture.py ROOT SCENARIO` serves an isolated, invented profile; its opening text explains each
+scenario. The checks run from `frontend/` and need the scenario named here. A profile keeps what a check saves, so start
+a new one for the next run.
+
+| Check | Variable: scenario |
+| --- | --- |
+| `verify-startup.mjs` | `ROODOF_QA_RECORDS`: records, `ROODOF_QA_EMPTY`: empty, `ROODOF_QA_SLOW`: slow, `ROODOF_QA_DAMAGED`: missing-file, `ROODOF_QA_OUT`: screenshots |
+| `verify-review-acceptance.mjs` | the first three above, `ROODOF_QA_OLD`: old-reading, `ROODOF_QA_OUT` |
+| `verify-session-flow.mjs` | `PLER_FLOW_ROOT`: titles |
+| `verify-settings-work.mjs` | `PLER_SETTINGS_ROOT`: backup |
+| `verify-search-recovery.mjs` | `PLER_SEARCH_ROOT`: search, `PLER_SEARCH_EMPTY_ROOT`: sources |
+| `verify-quota-refresh.mjs` | `PLER_TERMS_ROOT`: demo |
+
+The real Windows window is checked separately with throwaway packages from `tools/update_rehearsal.py`:
+`verify-update-desktop.mjs`, `verify-window-recovery-desktop.mjs` and `verify-single-window-desktop.mjs`.
+
 ## Clean machine and update/remove
 
 | Check | Expected result |

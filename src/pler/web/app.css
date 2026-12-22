@@ -110,3 +110,5 @@
 #startup-preview strong{font-size:clamp(16px,2vw,22px);font-variant-numeric:tabular-nums}
 #startup-preview small,#startup-preview span{color:var(--ui-muted,var(--muted));font-size:13px}
 body[data-setup-open=true] #startup-preview:not([hidden]){display:none}
+/* Keep last: index.html reads this mark to know that the whole file arrived. */
+:root{--loaded-app:1}

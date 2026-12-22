@@ -379,7 +379,8 @@ def render(summary, sources, notes=(), windows=(), lang='en'):
     if rejected:
         lines.append(say(lang, 'report.limit_hits', count(lang, rejected, 'time')))
     if not claude and 'claude-code' in summary['agents']:
-        lines.append(say(lang, 'report.statusline_hint'))
+        from ..statusline import setup_command
+        lines.append(say(lang, 'report.statusline_hint', command=(setup_command() or dict(command='pler statusline --install'))['command']))
     lines.append('')
     lines.append(say(lang, 'report.read', claude=count(lang, sources['claude_files'], 'claude_file'),
                      codex=count(lang, sources['codex_files'], 'codex_file')))

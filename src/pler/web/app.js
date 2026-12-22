@@ -2,7 +2,25 @@
 // Every word the page shows, per language. Same keys in each; a missing one falls back to English.
 const I18N=/*I18N*/{
 "en": {
-"title": "Roodof · My usage",
+"compare_coverage_title": "How the {n} linked sessions were used",
+"reedit_need": "Not measured in this selection. This needs a session with verified history, a recorded start and end, and at least one recorded file edit.",
+"dated_part_outside": "{n} tokens are in responses of these sessions dated before the period.",
+"dated_part_records": "{n} tokens could not be matched to a time in the records.",
+"dated_part_all": "All {total} tokens of the selected sessions are in responses dated in this period.",
+"dated_part": "The selected sessions total {total} tokens. {dated} of them are in responses dated in this period; the other {rest} are not in the chart.",
+"quota_alert_scope": "Account-wide, independent of the filters.",
+"claude_setup_guide": "No launcher that can run the setup was found beside this copy of Roodof. Open the setup guide",
+"coverage_measurement_limit": "Local measurement limit reached",
+"coverage_boundary_response": "A response crosses the start or end of the period",
+"coverage_unknown_scope": "Project or model unknown, or more than one model used",
+"coverage_incomplete_usage": "Response dates or total usage could not be verified",
+"coverage_outside_period": "No response in this period",
+"coverage_unnamed": "Session",
+"coverage_omitted": "{n} more not listed",
+"coverage_missing": "{n} not found in this reading; links are kept",
+"coverage_line": "{counted} of {linked} linked sessions counted",
+"help_blocked": "Help could not open in a new window, and this page could not keep your unsaved input. Allow a new window for this address, or save first.",
+"title": "Roodof",
 "skip": "Skip to content",
 "brand_label": "Roodof home",
 "caption": "Your agent usage, from your own logs.",
@@ -179,7 +197,7 @@ const I18N=/*I18N*/{
 "retention_short_on": "retention on",
 "retention_short_off": "retention off",
 "quality_session": "Data-quality limits",
-"dated_title": "Dated recorded usage in this period",
+"dated_title": "Usage that can be placed in time",
 "dated_result": "{tokens} tokens · {calls} recorded responses · {sessions} contributing sessions",
 "dated_coverage": "Eligible retained sessions: {eligible} of {selected}. Sessions with unallocated usage: {unallocated}.",
 "dated_scope": "Only reconciled responses whose recorded times all fall in this interval are counted. Cumulative, undated and uncertain usage is not distributed across dates. This is not a complete account total.",
@@ -351,7 +369,7 @@ const I18N=/*I18N*/{
 "plan_partial": " Retained usage could not be fully dated or verified; the sum may be low.",
 "plan_meter_line": "Observed at 100% in {five} of {five_total} sampled 5-hour reset periods and {week} of {week_total} sampled weekly reset periods. Unobserved peaks are unknown.",
 "plan_choose_plan": "Choose your Claude plan to compare it with this usage. It is saved only on this computer.",
-"plan_no_meter": "No usable Claude Code quota samples were found. For terminal Claude Code, the optional Roodof status line can record samples (pler statusline --install). This does not provide desktop quota support.",
+"plan_no_meter": "No usable Claude Code quota samples were found. For Claude Code in a terminal, the optional Roodof status line can record them; the setup command is under Account limits. Quota data from the desktop app is not confirmed.",
 "plan_no_meter_codex": "No usable Codex quota samples were found. Read logs again after using Codex; if its logs contain no supported meter, remaining quota stays unknown.",
 "plan_larger_ratio_unpublished": "Roodof has no verified limit ratio for these plans, so it cannot name a sufficient tier. Review current provider limits, credits and API options.",
 "plan_larger_need_unseen": "Observed limit pressure does not establish how much capacity you need. A larger plan is not proven sufficient; model-specific limits and paid extra usage need separate review.",
@@ -381,7 +399,7 @@ const I18N=/*I18N*/{
 "codex_unknown": "Codex · No quota percentage in the logs read. Remaining quota unknown.",
 "claude_unknown": "Claude Code · Remaining quota unknown: Claude Code does not write its quota percentage to its logs.",
 "claude_events": " Recorded in the selected sessions: {events}.",
-"claude_setup_before": "To see it, run once in a terminal: ",
+"claude_setup_before": "To see it, run once in a {shell} window: ",
 "claude_setup_after": ". This is supported in terminal Claude Code; quota data from the desktop app is not confirmed. You are asked before any setting changes.",
 "claude_events_selected": "Recorded in the selected Claude Code sessions: {events}.",
 "quota_note": "The quota is account-wide; concurrent sessions move the same meter. No live account query is made; values are the latest sample in the logs.",
@@ -644,7 +662,25 @@ const I18N=/*I18N*/{
 "follow_minimum": "For a numeric review, each identical agent/project/model group needs at least three sessions in both windows and your assessment of similar tasks. You can still record an unresolved review."
 },
 "tr": {
-"title": "Roodof · Kullanımım",
+"compare_coverage_title": "Bağlı {n} oturum nasıl kullanıldı?",
+"reedit_need": "Bu seçimde ölçülmedi. Doğrulanmış geçmişi, kayıtlı başlangıcı ve bitişi ile en az bir kayıtlı dosya düzenlemesi olan bir oturum gerekir.",
+"dated_part_outside": "{n} token, bu oturumların dönemden önceki tarihli yanıtlarında.",
+"dated_part_records": "{n} token kayıtlarda bir zamana bağlanamadı.",
+"dated_part_all": "Seçili oturumların {total} tokenının tamamı bu dönemde tarihli yanıtlarda.",
+"dated_part": "Seçili oturumların toplamı {total} token. Bunun {dated} tokenı bu dönemde tarihli yanıtlarda; kalan {rest} token grafikte yok.",
+"quota_alert_scope": "Hesap geneli; ekran filtrelerinden bağımsız.",
+"claude_setup_guide": "Bu Roodof kopyasının yanında kurulumu çalıştırabilecek bir başlatıcı bulunamadı. Kurulum kılavuzunu aç",
+"coverage_measurement_limit": "Yerel ölçüm sınırına ulaşıldı",
+"coverage_boundary_response": "Bir yanıt dönemin başını veya sonunu aşıyor",
+"coverage_unknown_scope": "Proje veya model bilinmiyor ya da birden fazla model kullanılmış",
+"coverage_incomplete_usage": "Yanıt tarihleri veya toplam kullanım doğrulanamadı",
+"coverage_outside_period": "Bu dönemde yanıtı yok",
+"coverage_unnamed": "Oturum",
+"coverage_omitted": "{n} tanesi listelenmedi",
+"coverage_missing": "{n} tanesi bu okumada bulunamadı; bağlantılar korunur",
+"coverage_line": "Bağlı {linked} oturumdan {counted} tanesi hesaba katıldı",
+"help_blocked": "Yardım yeni pencerede açılamadı ve bu sayfa kaydedilmemiş girdini saklayamadı. Bu adres için yeni pencereye izin ver ya da önce kaydet.",
+"title": "Roodof",
 "skip": "İçeriğe geç",
 "brand_label": "Roodof ana sayfa",
 "caption": "Ajan kullanımın, kendi kayıtlarından.",
@@ -665,7 +701,7 @@ const I18N=/*I18N*/{
 "coverage_scope": "Dosya erişimi uyarıları seçili kayıt klasörlerinin tamamını kapsar. Oturum ve fiyat kapsamı ana filtrelere uyar.",
 "coverage_boundary": "Roodof, ilk okumasından önce kayıt silinip silinmediğini bilemez. Hiç okumadığı kayıtları geri getiremez. Başarılı okuma, hesap geçmişinin eksiksiz olduğunu kanıtlamaz.",
 "coverage_help": "Kayıtları kontrol etme ve kurtarma rehberi",
-"coverage_details": "Kayıtlı veri kalitesi nedenleri",
+"coverage_details": "Kayıt kalitesi nedenleri",
 "coverage_next": "Sonraki adım: ",
 "coverage_wsl_unavailable_title": "WSL kayıtlarına erişilemiyor",
 "coverage_wsl_unavailable_impact": "Erişilemeyen dağıtımın kullanımı eksik olabilir. Daha küçük toplam, kullanımın azaldığını göstermez.",
@@ -821,7 +857,7 @@ const I18N=/*I18N*/{
 "retention_short_on": "saklama açık",
 "retention_short_off": "saklama kapalı",
 "quality_session": "Veri kalitesi sınırlı",
-"dated_title": "Dönem içindeki tarihli kullanım kayıtları",
+"dated_title": "Zamana bağlanabilen kullanım",
 "dated_result": "{tokens} token · {calls} kayıtlı yanıt · katkı veren {sessions} oturum",
 "dated_coverage": "Uygun saklanan oturum: {selected} içinden {eligible}. Kullanımı tarihe dağıtılamayan oturum: {unallocated}.",
 "dated_scope": "Yalnız kayıtlı zamanlarının hepsi bu aralıkta olan uzlaştırılmış yanıtlar sayılır. Birikimli, tarihsiz ve belirsiz kullanım günlere dağıtılmaz. Hesabın eksiksiz toplamı değildir.",
@@ -993,7 +1029,7 @@ const I18N=/*I18N*/{
 "plan_partial": " Saklanan kullanımın tamamı tarihlenemedi veya doğrulanamadı; toplam düşük olabilir.",
 "plan_meter_line": "Yüzde 100 gözlenen: örnek alınan {five_total} beş saatlik sıfırlama döneminin {five} tanesi, {week_total} haftalık dönemin {week} tanesi. Gözlenmeyen tepe değerler bilinmiyor.",
 "plan_choose_plan": "Bu kullanımla karşılaştırmak için Claude planını seç. Seçim yalnız bu bilgisayarda saklanır.",
-"plan_no_meter": "Kullanılabilir Claude Code kota örneği bulunamadı. Terminal Claude Code için isteğe bağlı Roodof durum satırı örnek kaydedebilir (pler statusline --install). Bu, masaüstü kota desteği sağlamaz.",
+"plan_no_meter": "Kullanılabilir Claude Code kota örneği bulunamadı. Terminaldeki Claude Code için isteğe bağlı Roodof durum satırı örnek kaydedebilir; kurulum komutu Hesap kotaları bölümünde. Masaüstü uygulamasından kota verisi gelmesi doğrulanmadı.",
 "plan_no_meter_codex": "Kullanılabilir Codex kota örneği bulunamadı. Codex'i kullandıktan sonra kayıtları yenile; kayıtlarında desteklenen ölçer yoksa kalan kota bilinmiyor olarak kalır.",
 "plan_larger_ratio_unpublished": "Roodof'de bu planlar için doğrulanmış sınır oranı yok; yeterli olacak planı belirleyemez. Sağlayıcının güncel sınırlarını, kredileri ve API seçeneklerini incele.",
 "plan_larger_need_unseen": "Gözlenen sınıra dayanma, gereken kapasiteyi belirlemez. Büyük planın yeteceği kanıtlanmıyor; modele özel sınırlar ve ücretli ek kullanım ayrıca incelenmeli.",
@@ -1023,7 +1059,7 @@ const I18N=/*I18N*/{
 "codex_unknown": "Codex · Okunan kayıtlarda kota yüzdesi bulunamadı. Kalan kota bilinmiyor.",
 "claude_unknown": "Claude Code · Kalan kota bilinmiyor: Claude Code kayıtlarına kota yüzdesi yazmaz.",
 "claude_events": " Seçilen oturumlarda kaydedilen: {events}.",
-"claude_setup_before": "Görmek için terminalde bir kez ",
+"claude_setup_before": "Görmek için bir {shell} penceresinde bir kez ",
 "claude_setup_after": " çalıştır. Terminaldeki Claude Code desteklenir; masaüstü uygulamasından kota verisi gelmesi doğrulanmadı. Ayar değişmeden önce onayın sorulur.",
 "claude_events_selected": "Seçilen Claude Code oturumlarında kaydedilen: {events}.",
 "quota_note": "Kota hesap genelindedir; eşzamanlı oturumlar aynı ölçeri etkiler. Anlık hesap sorgusu yapılmaz; değerler kayıtlardaki son örnektir.",
@@ -1048,10 +1084,10 @@ const I18N=/*I18N*/{
 "field_builds": "Ajanın çalıştırdığı derlemeler",
 "check_detail": "{runs}; görünen son çalıştırma: {last}; {passed} geçti, {failed} kaldı, {hidden} görünmüyor",
 "check_last_passed": "geçti",
-"check_last_failed": "kaldı",
+"check_last_failed": "başarısız",
 "check_last_none": "yok",
 "check_test_passed": "Testler: son çalıştırma geçti · {runs}",
-"check_test_failed": "Testler: son çalıştırma kaldı · {runs}",
+"check_test_failed": "Testler: son çalıştırma başarısız · {runs}",
 "check_test_hidden": "Testler: sonuç görünmüyor · {runs}",
 "check_build_passed": "Derleme: son çalıştırma geçti · {runs}",
 "check_build_failed": "Derleme: son çalıştırma kaldı · {runs}",
@@ -1235,8 +1271,10 @@ const I18N=/*I18N*/{
 "follow_minimum": "Sayısal inceleme için aynı araç/proje/model grubunda iki dönemde de en az üç oturum ve benzer görev değerlendirmen gerekir. Sonucu açık kalan bir incelemeyi de kaydedebilirsin."
 }
 }/*END*/;
-// Language: ?lang=, then the saved choice, then the browser; every other word comes from I18N above.
-const LANG=(()=>{const asked=new URLSearchParams(location.search).get('lang');if(asked in I18N)return asked;try{const saved=localStorage.getItem('pler-lang');if(saved in I18N)return saved;}catch(_){}return 'en';})();
+// Language: ?lang=, then the language of this window, then the saved choice, else English (boot.js uses the same order).
+// The desktop starts with ?lang= and an empty store: remember it for this window, or a return from help would lose it.
+const LANG=(()=>{for(const read of [()=>new URLSearchParams(location.search).get('lang'),()=>sessionStorage.getItem('pler-lang'),()=>localStorage.getItem('pler-lang')]){try{const value=read();if(value in I18N)return value;}catch(_){}}return 'en';})();
+try{sessionStorage.setItem('pler-lang',LANG);}catch(_){}
 const LOCALE=LANG==='tr'?'tr-TR':undefined;
 function t(key,values={}){const text=I18N[LANG][key]??I18N.en[key];return String(text).replace(/\{(\w+)\}/g,(match,name)=>name in values?values[name]:match);}
 function count(n,noun,shown){const words=I18N[LANG]['noun_'+noun]??I18N.en['noun_'+noun];return (shown??number(n))+' '+(Array.isArray(words)?words[n===1?0:1]:words);}
@@ -1259,7 +1297,22 @@ function applyLanguage(){
   $('usage-help').href='/help?lang='+LANG;
   $('usage-backup-guide').href='/help?lang='+LANG+'#backup';
 }
-function switchLanguage(){const other=LANG==='tr'?'en':'tr';try{localStorage.setItem('pler-lang',other);sessionStorage.setItem('pler-view',JSON.stringify({days:$('usage-period').value,agent:$('usage-agent').value,project:$('usage-project').value,search:$('usage-session-search').value,sort:$('usage-session-sort').value,quality:Boolean($('usage-quality-only').checked),mask:Boolean($('usage-export-mask').checked),work:workViewMemory()}));}catch(_){}workState.navigation=true;location.search='?lang='+other;}
+// Session storage only, read once and removed by the next page: unsaved input never reaches lasting preferences.
+function rememberView(extra={}){sessionStorage.setItem('pler-view',JSON.stringify({days:$('usage-period').value,agent:$('usage-agent').value,project:$('usage-project').value,search:$('usage-session-search').value,sort:$('usage-session-sort').value,quality:Boolean($('usage-quality-only').checked),mask:Boolean($('usage-export-mask').checked),work:workViewMemory(),...extra}));}
+function switchLanguage(){const other=LANG==='tr'?'en':'tr';try{localStorage.setItem('pler-lang',other);rememberView();}catch(_){}workState.navigation=true;location.search='?lang='+other;}
+// Help opens beside the workspace, which keeps its page, focus and unsaved input. The desktop window makes its own
+// child window and reports none here. Only a browser that refuses a window leaves this page, after keeping the input.
+function openHelp(event){
+  const link=event.target.closest?.('a[href^="/help"]');
+  if(!link||event.defaultPrevented||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  const opened=window.open(link.href,'roodof-help');
+  if(opened){opened.focus();return;}
+  if(window.plerDesktop)return;
+  try{rememberView({tab:document.querySelector('[data-settings-group]:not([hidden])')?.dataset.settingsGroup,focus:link.id});}
+  catch(_){notice(t('help_blocked'));return;}
+  workState.navigation=true;location.href=link.href;
+}
 async function api(path,options={}){
   let response;
   try{response=await fetch(path,{cache:'no-store',...options,headers:{...options.headers,'X-PLER-Token':token}});}catch(error){if(error?.name==='AbortError')throw error;throw new Error(t('err_unreachable'));}
@@ -1274,7 +1327,7 @@ async function closeApp(){
   catch(error){notice(error.message);}
 }
 const usageState={data:null,revision:0,pageSize:20,timer:null,clock:null,stopped:false,loading:false,exporting:false,downloadUrl:null};
-try{const stored=sessionStorage.getItem('pler-ui-view-v1')||new URLSearchParams(location.search).get('view')||localStorage.getItem('pler-ui-view-v1')||'null';const saved=JSON.parse(sessionStorage.getItem('pler-view')||'null')||JSON.parse(stored)?.filters;sessionStorage.removeItem('pler-view');if(saved&&['0','7','30','90'].includes(saved.days)&&['all','codex','claude-code'].includes(saved.agent)&&typeof saved.project==='string'&&/^(all|[a-f0-9]{24})$/.test(saved.project)){usageState.restore=saved;usageState.workRestore=saved.work;$('usage-period').value=saved.days;$('usage-agent').value=saved.agent;if(typeof saved.search==='string')$('usage-session-search').value=saved.search.slice(0,160);if(['tokens','recent','started','issues'].includes(saved.sort))$('usage-session-sort').value=saved.sort;$('usage-quality-only').checked=saved.quality===true;$('usage-export-mask').checked=saved.mask!==false;}}catch(_){}
+try{const stored=sessionStorage.getItem('pler-ui-view-v1')||new URLSearchParams(location.search).get('view')||localStorage.getItem('pler-ui-view-v1')||'null';const saved=JSON.parse(sessionStorage.getItem('pler-view')||'null')||JSON.parse(stored)?.filters;sessionStorage.removeItem('pler-view');if(saved&&['0','7','30','90'].includes(saved.days)&&['all','codex','claude-code'].includes(saved.agent)&&typeof saved.project==='string'&&/^(all|[a-f0-9]{24})$/.test(saved.project)){usageState.restore=saved;usageState.workRestore=saved.work;usageState.viewRestore={tab:typeof saved.tab==='string'?saved.tab:'',focus:typeof saved.focus==='string'?saved.focus:''};$('usage-period').value=saved.days;$('usage-agent').value=saved.agent;if(typeof saved.search==='string')$('usage-session-search').value=saved.search.slice(0,160);if(['tokens','recent','started','issues'].includes(saved.sort))$('usage-session-sort').value=saved.sort;$('usage-quality-only').checked=saved.quality===true;$('usage-export-mask').checked=saved.mask!==false;}}catch(_){}
 const usageAgents={'claude-code':'Claude Code',codex:'Codex'};
 const usageUI=PlerUIState.create({filters:readUsageFilters()});
 let sessionGridActive=false;
@@ -1401,7 +1454,7 @@ function renderUsage(data){
   $('usage-filter-clear').hidden=!data.project_options.length;$('usage-coverage').hidden=noFiles;
   if(!data.has_snapshot)return;
   renderCoverageGuidance(data);
-  renderDatedUsage(data.dated_usage);
+  renderDatedUsage(data);
   $('usage-coverage').textContent=(data.sources.unreadable?t('unreadable_coverage',{files:count(data.sources.unreadable,'file')})+data.sources.issues.map(i=>i.reason+': '+i.files).join(' · '):t('all_read'))+(data.period.cross_period_sessions?t('cross_period',{sessions:count(data.period.cross_period_sessions,'session')}):'');
   if(data.sources.unreadable)$('usage-status').textContent+=t('status_unreadable',{files:count(data.sources.unreadable,'file')});
   if(data.unknown_call_sessions)$('usage-coverage').textContent+=t('unknown_calls',{sessions:count(data.unknown_call_sessions,'session')});
@@ -1418,6 +1471,16 @@ function renderUsage(data){
   $('usage-models').replaceChildren(...data.models.slice(0,8).map(model=>{const row=node('div','usage-rank');row.append(node('span','model-name',model.model==='unknown'?t('unknown'):model.model),node('strong','',usageShort(model.total_tokens)),node('small','',(usageAgents[model.agent]||model.agent)+' · '+count(model.calls,'call')));return row;}));
   renderUsageSessions();
 }
+// One classification for the overview link, the review index and the cards themselves. Counts never come from the page.
+function reviewItems(data){
+  const known=code=>Object.prototype.hasOwnProperty.call(I18N.en,`coverage_${code}_title`);
+  const notices=(data?.coverage?.notices||[]).filter(item=>known(item.code)),issues=data?.quality?.issues||[];
+  const notes=(data?.insights||[]).filter(note=>note.kind!=='quota'||['full','fills_before_reset','ambiguous'].includes(quotaWindowNow(note.evidence).state));
+  // Without one session that could be evaluated there is nothing observed, only a condition to state.
+  const unmeasured=notes.filter(note=>note.kind==='subsequent_edit'&&!(note.evidence||data.reedit)?.eligible_sessions);
+  const alerts=notes.filter(note=>note.level==='warn'),observations=notes.filter(note=>note.level!=='warn'&&!unmeasured.includes(note));
+  return {notices,issues,notes,unmeasured,alerts,observations,warnings:notices.length+issues.length+alerts.length};
+}
 function renderCoverageGuidance(data){
   const box=$('usage-data-guidance'),list=$('usage-data-guidance-items');
   const issues=data.quality?.issues||[],notices=data.coverage?.notices||[];
@@ -1433,7 +1496,7 @@ function renderCoverageGuidance(data){
   }
   $('usage-coverage-help').href='/help?lang='+LANG+'#coverage';
   $('usage-quality-details').hidden=!issues.length;
-  $('usage-quality').textContent=issues.map(item=>item.detail).join(' ');
+  $('usage-quality').replaceChildren(...issues.map(item=>node('li','',item.detail)));
   const affected=data.quality_affected_sessions??data.sessions.filter(sessionHasQualityLimits).length;
   $('usage-quality-show').hidden=!affected;
   $('usage-quality-show').textContent=t('quality_show',{n:number(affected)});
@@ -1445,21 +1508,40 @@ function restoreUsageSelection(data){
   usageUI.publish('restoring',false);
   return false;
 }
-function renderDatedUsage(value){
-  // A partial dated sum beside whole-session totals reads as a contradiction; the JSON keeps its coverage counts.
-  const box=$('usage-dated');box.hidden=!value?.retained_usage_fully_dated;if(box.hidden)return;
-  box.replaceChildren(node('h2','',t('dated_title')),node('p','dated-result',t('dated_result',{tokens:number(value.total_tokens),calls:number(value.response_calls),sessions:number(value.contributing_sessions)})),node('p','section-note',t('dated_coverage',{eligible:number(value.eligible_sessions),selected:number(value.selected_sessions),unallocated:number(value.unallocated_sessions)})),node('p','section-note',t('dated_scope')));
+// The card shows whole sessions, the chart only responses dated in the period. Name both together, with the parts
+// that explain the difference: not every missing token is a missing record.
+function datedRelation(data){
+  const value=data?.dated_usage,whole=data?.totals?.total_tokens;
+  if(!value||!whole||value.total_tokens>whole)return [];
+  const rest=whole-value.total_tokens;
+  if(!rest)return [t('dated_part_all',{total:number(whole)})];
+  const earlier=Math.min(rest,value.selected_before_period_tokens||0),unmatched=rest-earlier;
+  return [t('dated_part',{total:number(whole),dated:number(value.total_tokens),rest:number(rest)}),
+    ...(earlier?[t('dated_part_outside',{n:number(earlier)})]:[]),
+    ...(unmatched?[t('dated_part_records',{n:number(unmatched)})]:[])];
+}
+function renderDatedUsage(data){
+  const value=data.dated_usage,box=$('usage-dated');box.hidden=!value?.selected_sessions;if(box.hidden)return;
+  box.replaceChildren(node('h2','',t('dated_title')),node('p','dated-result',t('dated_result',{tokens:number(value.total_tokens),calls:number(value.response_calls),sessions:number(value.contributing_sessions)})),node('p','section-note',datedRelation(data).join(' ')),node('p','section-note',t('dated_coverage',{eligible:number(value.eligible_sessions),selected:number(value.selected_sessions),unallocated:number(value.unallocated_sessions)})),node('p','section-note',t('dated_scope')));
   const details=node('details','');details.append(node('summary','',t('dated_exclusions')),node('p','section-note',t('dated_interval',{since:value.since?usageDate(value.since):t('dated_all'),cutoff:usageDate(value.cutoff)})),node('p','section-note',t('dated_undated',{undated:number(value.undated_response_calls),future:number(value.future_response_calls),outside:number(value.outside_period_calls)})));
   const reasons={archive_old_parser:'reedit_archive_old_parser',archive_unverified:'reedit_archive_unverified',uncertain_history:'reedit_uncertain_history',incomplete_usage:'dated_incomplete_usage',unverified_attribution:'dated_unverified_attribution',missing_event_evidence:'dated_missing_event_evidence'};
   const list=node('ul','');for(const reason of Object.keys(reasons))if(value.excluded?.[reason])list.append(node('li','',t(reasons[reason])+': '+number(value.excluded[reason])));details.append(list);box.append(details);
 }
 function renderUsageInsights(data){
   usageState.insightQuotaStates=quotaInsightStates(data);
-  const box=$('usage-insights'),notes=(data.insights||[]).filter(note=>note.kind!=='quota'||['full','fills_before_reset','ambiguous'].includes(quotaWindowNow(note.evidence).state));box.hidden=!notes.length;
+  const box=$('usage-insights'),{notes,unmeasured}=reviewItems(data);box.hidden=!notes.length;
   box.replaceChildren(node('span','eyebrow',t('insights_eyebrow')),node('h2','',t('insights_title')));
   const list=node('div','usage-insight-list');
-  for(const note of notes){const card=node('article','usage-insight '+note.level);card.append(node('h3','',note.title));if(note.kind==='subsequent_edit')appendSubsequentEdit(card,data,note.evidence||data.reedit,note.detail);else card.append(node('p','',note.detail));if(note.kind==='concentration'){const button=node('button','text-button',t('inspect_session'));button.addEventListener('click',()=>{if(data.sessions.length)openUsageSession(data.sessions[0]);});card.append(button);}list.append(card);}
+  for(const note of notes){const none=unmeasured.includes(note),card=node('article','usage-insight '+(none?'unmeasured':note.level));card.append(node('h3','',note.title));if(none)appendUnmeasuredEdit(card,note.evidence||data.reedit);else if(note.kind==='subsequent_edit')appendSubsequentEdit(card,data,note.evidence||data.reedit,note.detail);else card.append(node('p','',note.detail));if(note.kind==='concentration'){const button=node('button','text-button',t('inspect_session'));button.addEventListener('click',()=>{if(data.sessions.length)openUsageSession(data.sessions[0]);});card.append(button);}list.append(card);}
   box.append(list,node('p','section-note',t('insights_note')));
+}
+function appendUnmeasuredEdit(card,observation){
+  card.append(node('p','',t('reedit_need')));
+  const reasons=Object.keys(reeditReasons).filter(reason=>observation?.excluded?.[reason]>0);
+  if(!reasons.length)return;
+  const details=node('details',''),list=node('ul','');details.append(node('summary','',t('reedit_excluded')));
+  for(const reason of reasons)list.append(node('li','',t(reeditReasons[reason])+': '+number(observation.excluded[reason])));
+  details.append(list);card.append(details);
 }
 function appendSubsequentEdit(card,data,observation,detail=''){
   if(!observation)return;
@@ -1471,7 +1553,7 @@ function appendSubsequentEdit(card,data,observation,detail=''){
   method.append(node('p','section-note',t('reedit_coverage',{eligible:number(observation.eligible_sessions),selected:number(observation.origin_sessions),timeline:number(observation.timeline_eligible_sessions),total:number(observation.timeline_sessions)})));
   method.append(node('p','section-note',t('reedit_followup',{n:number(observation.observed_unmatched_sessions)})));
   method.append(node('p','section-note',t('reedit_cutoff',{at:usageDate(observation.cutoff)})));
-  const reasons={archive_old_parser:'reedit_archive_old_parser',archive_unverified:'reedit_archive_unverified',uncertain_history:'reedit_uncertain_history',invalid_time:'reedit_invalid_time',missing_targets:'reedit_missing_targets'};
+  const reasons=reeditReasons;
   const excluded=Object.keys(reasons).filter(reason=>observation.excluded?.[reason]>0);
   if(excluded.length){method.append(node('p','section-note',t('reedit_excluded')));const list=node('ul','');for(const reason of excluded)list.append(node('li','',t(reasons[reason])+': '+number(observation.excluded[reason])));method.append(list);}card.append(method);
   const matches=(observation.matches||[]).slice(0,5);
@@ -1499,6 +1581,7 @@ function appendSubsequentEdit(card,data,observation,detail=''){
   }
   pairs.append(list);card.append(pairs);
 }
+const reeditReasons={archive_old_parser:'reedit_archive_old_parser',archive_unverified:'reedit_archive_unverified',uncertain_history:'reedit_uncertain_history',invalid_time:'reedit_invalid_time',missing_targets:'reedit_missing_targets'};
 function quotaWindowNow(window,now=Date.now()){
   if(window.state==='ambiguous')return window;
   const reset=Date.parse(window.resets_at),at=Date.parse(window.at);
@@ -1546,7 +1629,7 @@ function notifyQuota(alerts){
 }
 function renderQuotaAlerts(){
   const box=$('usage-quota-alert'),alerts=usageState.data?.has_snapshot&&!usageState.stopped?quotaAlerts(usageState.data):[];
-  box.hidden=!alerts.length;box.replaceChildren(...alerts.map(alert=>node('span','',quotaAlertText(alert))));
+  box.hidden=!alerts.length;box.title=alerts.length?t('quota_alert_scope'):'';box.replaceChildren(...alerts.map(alert=>node('span','',quotaAlertText(alert))));
   notifyQuota(alerts);
   usageUI.publish('quota',{count:alerts.length});
 }
@@ -1698,14 +1781,28 @@ async function setPlan(plan){
   catch(error){if(!usageState.stopped)notice(error.message);}
   finally{usageState.planSaving=false;}
 }
+// The setup command comes from the server, which knows this installation. Every place that names it reads it here.
+function claudeSetup(data=usageState.data){const setup=data?.claude_setup;return typeof setup?.command==='string'?setup:null;}
+function claudeSetupLine(data){
+  const setup=claudeSetup(data);
+  if(setup)return [t('claude_setup_before',{shell:setup.shell}),node('code','',setup.command),t('claude_setup_after')];
+  const guide=node('a','',t('claude_setup_guide'));guide.href='/help?lang='+LANG+'#quota';return [guide];
+}
+// Why a card without a current reading is waiting: the live watch reads by itself, unless it is off or held up.
+function liveReadingState(){
+  if(!liveState.watch)return 'off';
+  if(usageState.readError||usageState.data?.state==='error')return 'retry';
+  const active=document.activeElement;
+  return document.querySelector('dialog[open]')||(['INPUT','TEXTAREA','SELECT'].includes(active?.tagName)&&active.type!=='checkbox')?'paused':'watching';
+}
 function renderUsageQuota(data){
-  // Codex rows come from its logs; Claude Code rows only from Roodof's status line (pler statusline --install).
+  // Codex rows come from its logs; Claude Code rows only from Roodof's status line (see claudeSetupLine).
   const outlook=data.outlook||[],codex=outlook.filter(row=>row.agent!=='claude-code'),claude=outlook.filter(row=>row.agent==='claude-code');
   const windows=[...(codex.length?codex:data.quota.latest),...claude].map(window=>quotaWindowNow(window)),box=$('usage-quota');box.hidden=!windows.length&&!data.totals.sessions;box.replaceChildren(node('span','eyebrow',t('quota_eyebrow')),node('h2','',t('quota_title')));
   for(const window of windows){const agent=window.agent==='claude-code'?'Claude Code':'Codex';const card=node('div','usage-quota-row'+(window.state==='fills_before_reset'||window.state==='full'?' warn':''));const label=usageWindow(window.window_minutes);const unknown=['reset','stale','historical','ambiguous'].includes(window.state);const progress=node('progress');progress.max=100;progress.value=unknown?0:window.used_percent;progress.hidden=unknown;progress.setAttribute('aria-label',t('quota_aria',{agent,window:label}));card.append(node('span','',agent+' · '+label),progress,node('strong','',unknown?'—':usagePct(window.used_percent/100)),node('small','',usageOutlookText(window)+t('last_record',{at:usageDate(window.at)})));if(unknown)card.classList.add('quota-old');box.append(card);}
   if(!codex.length&&!data.quota.latest.length&&data.sources.codex_files)box.append(node('p','quota-unavailable',t('codex_unknown')));
   const rejected=data.claude_limit_events.rejected||0;
-  if(!claude.length&&data.sources.claude_files){const note=node('p','quota-unavailable',t('claude_unknown')+(rejected?t('claude_events',{events:count(rejected,'limit_event')}):''));note.append(document.createElement('br'),t('claude_setup_before'),node('code','','pler statusline --install'),t('claude_setup_after'));box.append(note);}
+  if(!claude.length&&data.sources.claude_files){const note=node('p','quota-unavailable',t('claude_unknown')+(rejected?t('claude_events',{events:count(rejected,'limit_event')}):''));note.append(document.createElement('br'),...claudeSetupLine(data));box.append(note);}
   else if(rejected)box.append(node('p','section-note',t('claude_events_selected',{events:count(rejected,'limit_event')})));
   box.append(node('p','section-note',t('quota_note')));
 }
@@ -2070,7 +2167,9 @@ const followTriggers=['quota','concentration','session_pattern','other'],followC
 function followKey(){const item=selectedWork();return item?JSON.stringify([item.id,usageState.data.scanned_at,item.followup_revision,item.session_ids]):'';}
 function followDraft(){const id=selectedWork()?.id;if(!id)return null;return followState.drafts[id]??(followState.drafts[id]={trigger:'other',observation:'',change:'',reviews:{}});}
 function validFollowText(text,required=false){const value=cleanWorkText(text);return (!required||value.length>0)&&[...value].length<=1000&&!/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\ud800-\udfff\u2028\u2029]/u.test(value);}
-function followDate(value){return new Intl.DateTimeFormat(LANG==='tr'?'tr-TR':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(value))+' UTC';}
+// Stored boundaries are UTC instants. Every comparison view shows them in this computer's local time, with the month as
+// a word, so the same instant reads the same everywhere and never depends on a day/month order.
+function followDate(value){return new Intl.DateTimeFormat(LANG==='tr'?'tr-TR':'en-GB',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));}
 function followPercent(value){return new Intl.NumberFormat(LANG==='tr'?'tr-TR':'en-GB',{style:'percent',maximumFractionDigits:2,signDisplay:'exceptZero'}).format(value/100);}
 function followReading(value){return t('follow_reading',{since:followDate(value.since),until:followDate(value.until),sessions:number(value.sessions),responses:number(value.responses),tokens:number(value.tokens),excluded:number(value.excluded_sessions+value.boundary_sessions),missing:number(value.missing_sessions)});}
 function followWord(prefix,value){return t(prefix+value);}
@@ -2135,6 +2234,30 @@ function comparisonChart(box,result){
   }
   box.append(node('p','section-note',t('compare_method')));
 }
+// Why each linked session is or is not part of the two medians. Opening one never changes the link or the result.
+function comparisonCoverage(box,coverage){
+  if(!coverage)return;
+  const details=node('details','comparison-coverage');
+  details.open=['before','after'].some(key=>coverage[key].counted<coverage[key].linked)&&!box.querySelector('.comparison-chart');
+  details.append(node('summary','',t('compare_coverage_title',{n:number(coverage.before.linked)})));
+  for(const key of ['before','after']){
+    const period=coverage[key],section=node('section','');
+    section.append(node('h4','',key==='before'?t('compare_before'):t('compare_after')),node('p','',t('coverage_line',{counted:number(period.counted),linked:number(period.linked)})));
+    for(const [reason,n] of Object.entries(period.reasons)){
+      const list=node('ul','coverage-sessions');
+      for(const row of period.listed.filter(row=>row.reason===reason)){
+        const item=node('li',''),known=usageState.data?.sessions?.find(session=>session.id===row.id)||row;
+        const open=node('button','text-button',(known.title||known.project||t('coverage_unnamed'))+(row.started?' · '+followDate(row.started):'')+' · #'+row.id.slice(0,8));
+        open.type='button';open.addEventListener('click',()=>inspectUsageSession(row.id));item.append(open);list.append(item);
+      }
+      section.append(node('p','coverage-reason',t(`coverage_${reason}`)+' · '+number(n)),list);
+    }
+    if(period.omitted)section.append(node('p','section-note',t('coverage_omitted',{n:number(period.omitted)})));
+    if(period.missing)section.append(node('p','follow-unresolved',t('coverage_missing',{n:number(period.missing)})));
+    details.append(section);
+  }
+  box.append(details);
+}
 function comparisonError(error){
   return t(error.code==='early'?'compare_early':error.code==='conflict'?'compare_conflict':'compare_failed');
 }
@@ -2162,10 +2285,10 @@ async function comparePastChange(){
       const period=result[key],section=node('section','');
       section.append(node('h4','',key==='before'?t('compare_before'):t('compare_after')),node('strong','',t('compare_count',{n:number(period.sessions),responses:number(period.responses)})));
       if(!result.comparison.limitations.length)section.append(node('p','',t('compare_volume',{tokens:number(period.tokens)})));
-      section.append(node('p','',usageDate(period.since)+' → '+usageDate(period.until)));
+      section.append(node('p','',followDate(period.since)+' → '+followDate(period.until)));
       windows.append(section);
     }
-    box.append(windows);comparisonChart(box,result.comparison);
+    box.append(windows);comparisonChart(box,result.comparison);comparisonCoverage(box,result.coverage);
     box.append(node('p','section-note',t('follow_caution')));
     if(box.getBoundingClientRect && box.getBoundingClientRect().top>window.innerHeight*0.55)box.scrollIntoView({block:'start'});
   }catch(error){if(current())box.replaceChildren(node('p','follow-unresolved',comparisonError(error)));}
@@ -2470,7 +2593,7 @@ async function performWorkAction(body,context={}){
 }
 function reconnectFromAccessLink(){if(/^#access=[a-f0-9]{64}$/.test(location.hash))location.reload();}
 applyLanguage();
-$('lang-toggle').addEventListener('click',switchLanguage);$('usage-refresh').addEventListener('click',refreshUsage);$('usage-export').addEventListener('click',exportUsage);$('usage-close-session').addEventListener('click',()=>$('usage-session-dialog').close());$('usage-more').addEventListener('click',showMoreUsageSessions);
+$('lang-toggle').addEventListener('click',switchLanguage);document.addEventListener('click',openHelp);$('usage-refresh').addEventListener('click',refreshUsage);$('usage-export').addEventListener('click',exportUsage);$('usage-close-session').addEventListener('click',()=>$('usage-session-dialog').close());$('usage-more').addEventListener('click',showMoreUsageSessions);
 $('usage-archive-clear').addEventListener('click',clearUsageArchive);
 $('usage-retention').addEventListener('change',()=>changeMetadata('retention'));
 $('usage-cache-reset').addEventListener('click',()=>changeMetadata('cache'));

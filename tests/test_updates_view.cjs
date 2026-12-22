@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const code=fs.readFileSync(path.join(__dirname,'../src/pler/web/updates.js'),'utf8');
-function page({lang='en',enabled=true,state='idle',draft='',initial={}}={}){
+function page({lang='en',enabled=true,state='idle',draft='',initial={},localError=false}={}){
   const elements={},calls=[],posts=[],timers=[];
   for(const id of ['dialog','open','title','version','status','notes','size','progress','check','install','later','close','auto-label','auto','privacy']){
     elements['usage-update-'+id]={textContent:'',hidden:false,disabled:false,open:false,events:{},attributes:{},
@@ -10,13 +10,22 @@ function page({lang='en',enabled=true,state='idle',draft='',initial={}}={}){
   const snapshot={supported:true,state,error:null,current_version:'0.2.31',available_version:state==='available'?'0.2.32':null,
     size:5000000,received:0,notes:{en:'A useful update',tr:'Yararlı güncelleme'},automatic:false,installable:state==='available',...initial};
   const context={document:{documentElement:{lang},querySelector:()=>({getAttribute:()=>enabled?'1':'0'}),getElementById:id=>elements[id]},
-    api:async route=>{calls.push(route);return {...snapshot};},post:async(route,body)=>{posts.push([route,body]);return {...snapshot,state:route.endsWith('/install')?'downloading':route.endsWith('/check')?'checking':state,automatic:body.automatic??false};},
+    api:async route=>{calls.push(route);if(localError)throw new Error('offline');return {...snapshot};},post:async(route,body)=>{posts.push([route,body]);return {...snapshot,state:route.endsWith('/install')?'downloading':route.endsWith('/check')?'checking':state,automatic:body.automatic??false};},
     workState:{createDraft:draft,renameDrafts:{},detailDrafts:{}},followState:{drafts:{}},usageState:{data:{work_items:{items:[]}}},
     setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout:()=>{}};
+  context.plerBoot={updater:ready=>{context.initialized=ready;}};
   vm.createContext(context);vm.runInContext(code,context);
   return {elements,context,calls,posts,snapshot,timers};
 }
 async function settled(){await new Promise(resolve=>setImmediate(resolve));}
+test('startup requires usable local update controls, never an internet check',async()=>{
+  for(const options of [{},{enabled:false},{state:'error',initial:{error:'network'}},{state:'activating'}]){
+    const p=page(options);assert.equal(await p.context.initialized,true);assert.deepEqual(p.posts,[]);
+  }
+  for(const options of [{initial:{supported:false}},{initial:{current_version:''}},{localError:true}]){
+    const p=page(options);assert.equal(await p.context.initialized,false);assert.deepEqual(p.posts,[]);
+  }
+});
 test('nonportable page does not read an update endpoint or opt into network checks',async()=>{
   const p=page({enabled:false});await settled();assert.deepEqual(p.calls,[]);assert.deepEqual(p.posts,[]);
 });

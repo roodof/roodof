@@ -11,6 +11,7 @@ from unittest.mock import patch
 from pler.usage import claude_code, codex, scan
 from pler.usage.cache import FileCache
 from pler.usage.period_usage import analyze, event_time
+from pler.usage.timeline import before_period
 from pler.usage.records import Session, total
 from test_logs import write_jsonl
 
@@ -87,6 +88,9 @@ class PeriodUsageTests(unittest.TestCase):
         self.assertEqual((sessions[0].calls,total(sessions[0].tokens)),(2,1000040))
         value=self.check(sessions,40,1)
         self.assertEqual((value['dated_response_calls'],value['outside_period_calls'],value['contributing_sessions']),(2,1,1))
+        # The rest of this session's total is known: it is dated before the period, not missing.
+        self.assertEqual(before_period(sessions,NOW-timedelta(days=7)),1000000)
+        self.assertEqual(before_period(sessions,None),0)
 
     def test_old_session_only_contributes_its_new_claude_response(self):
         sessions=self.claude([reply('old',1000000,OLD),reply('new',50,NOW-timedelta(hours=1))])

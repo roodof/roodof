@@ -1,7 +1,10 @@
 'use strict';
 // Only local authenticated APIs. The server owns release URLs and signature checks.
 (()=>{
-  if(document.querySelector('meta[name="pler-updater"]')?.getAttribute('content')!=='1')return;
+  if(document.querySelector('meta[name="pler-updater"]')?.getAttribute('content')!=='1'){
+    globalThis.plerBoot?.updater(true);
+    return;
+  }
   const tr=document.documentElement.lang==='tr',words=tr?{
     title:'Güncellemeler',ready:'Yeni sürüm hazır',check:'Güncellemeleri kontrol et',install:'İndir ve güncelle',later:'Daha sonra',
     automatic:'Uygulamayı açtığımda güncellemeleri kontrol et',privacy:'Kontrol ve indirme internete bağlanır. Ajan kayıtların, konuşmaların ve proje bilgilerin gönderilmez.',
@@ -100,7 +103,17 @@
     if(!report)notified=false;
   }
   function poll(){clearTimeout(timer);if(busy()&&data.state!=='restarting')timer=setTimeout(load,600);}
-  async function load(){try{data=await api('/api/updates');render();poll();}catch(_){if(data?.state!=='restarting'){actionError=words.network;render();}}}
+  async function load(){
+    try{
+      const state=await api('/api/updates');
+      if(state?.supported!==true||!state.current_version||!state.state)throw new Error('Invalid local update state');
+      data=state;render();poll();
+      return !open.hidden;
+    }catch(_){
+      if(data?.state!=='restarting'){actionError=words.network;render();}
+      return false;
+    }
+  }
   async function action(path,body={}){
     if(requesting||busy())return;
     if(path==='install'&&typeof usageState!=='undefined'&&(usageState.workBusy||usageState.planSaving||usageState.metadataChanging||usageState.backupBusy)){
@@ -119,5 +132,6 @@
   for(const id of ['usage-update-close','usage-update-later'])by(id).addEventListener('click',()=>{if(!installing())dialog.close();});
   dialog.addEventListener('cancel',event=>{if(installing())event.preventDefault();});
   dialog.addEventListener('close',()=>open.focus());
-  load();
+  const initialized=load();
+  globalThis.plerBoot?.updater(initialized);
 })();

@@ -1,6 +1,7 @@
 // Original information lives in a dedicated destination; no content is discarded.
 export function mountReadingLayers({tr,pages,show}){
  const text=(local,en)=>tr?local:en;
+ const plural=(local,many,one)=>n=>tr?local:n===1?one:many;
  const make=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value)n.textContent=value;return n;};
  const review=pages.review,nav=make('nav','review-index');nav.setAttribute('aria-label',text('İnceleme bölümleri','Review sections'));review.append(nav);
  // Presentation only: a page index that follows the reader, and chapters with nothing to show stay out of the way.
@@ -19,11 +20,17 @@ export function mountReadingLayers({tr,pages,show}){
  for(const heading of pages.overview.querySelectorAll('.ws-chart-heading>div:first-child,.ws-rhythm>div:first-child')){
   const notes=[...heading.querySelectorAll(':scope>p.section-note')];if(!notes.length)continue;const item=make('div','review-explanation');item.append(make('h3','',heading.querySelector('h2,h3')?.textContent||''),...notes);charts.append(item);
  }
+ const summary=make('p','review-summary');nav.after(summary);
  const entry=make('button','review-entry');entry.type='button';entry.addEventListener('click',()=>show('review',true));pages.overview.prepend(entry);
  return {update(data){
   if(!data)return;
-  const warnings=document.querySelectorAll('#usage-insights .usage-insight.warn').length,count=(data.coverage?.notices?.length||0)+(data.quality?.issues?.length||0)+warnings;
-  entry.textContent=count?count+' '+text('kayıt uyarısı · İncele →','record warnings · Review →'):text('Kayıt incelemesi →','Record review →');entry.classList.toggle('has-warnings',count>0);
+  // The same classification that draws the cards. The link's number is the sum of the units named on this page.
+  const {notices,issues,alerts,observations,warnings:count}=reviewItems(data);
+  const units=[[notices.length,plural('kapsam uyarısı','coverage warnings','coverage warning')],[issues.length,plural('kayıt kalitesi nedeni','record quality reasons','record quality reason')],[alerts.length,plural('gözlem uyarısı','observation warnings','observation warning')]]
+   .filter(([n])=>n).map(([n,name])=>n+' '+name(n));
+  const seen=observations.length?observations.length+' '+plural('gözlem','observations','observation')(observations.length):'';
+  summary.textContent=[count?count+' '+plural('uyarı','warnings','warning')(count)+': '+units.join(' · ')+'.':'',seen?text('Ayrıca ','Also ')+seen+text(' (uyarı değil).',' (not a warning).'):''].filter(Boolean).join(' ');summary.hidden=!summary.textContent;
+  entry.textContent=count?count+' '+plural('kayıt uyarısı · İncele →','record warnings · Review →','record warning · Review →')(count):text('Kayıt incelemesi →','Record review →');entry.classList.toggle('has-warnings',count>0);
   const notes=[];
   for(const [index,card] of [...document.querySelectorAll('#usage-totals .usage-stat')].entries()){
    const note=card.querySelector(':scope>small:not(.reading-price-state)');if(!note?.textContent||index===3)continue;
@@ -32,10 +39,9 @@ export function mountReadingLayers({tr,pages,show}){
   }
   if(notes.length){calculations.querySelectorAll('.review-explanation').forEach(n=>n.remove());calculations.append(...notes);}
   for(const item of chapters){const empty=![...item.section.children].some(n=>n.tagName!=='H2'&&!n.hidden&&(n.childElementCount||n.textContent.trim()));item.section.hidden=empty;item.link.hidden=empty;}
-  const totalObservations=document.querySelectorAll('#usage-insights .usage-insight').length;
-  const observationCount=totalObservations?(String(totalObservations)+(warnings?' · '+warnings+' '+text('uyarı','warnings'):'')):'';
-  const counts=[document.querySelectorAll('#usage-data-guidance:not([hidden]) #usage-data-guidance-items>li').length,observationCount];
-  counts.forEach((value,index)=>{chapters[index].link.lastChild.textContent=value?String(value):'';});
+  const quality=notices.length+issues.length,named=(n,...words)=>n?n+' '+plural(...words)(n):'';
+  chapters[0].link.lastChild.textContent=named(quality,'uyarı','warnings','warning');
+  chapters[1].link.lastChild.textContent=[named(alerts.length,'uyarı','warnings','warning'),seen].filter(Boolean).join(' · ');
   hold=0;spy();
  }};
 }

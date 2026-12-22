@@ -46,8 +46,8 @@ try{
   await page.evaluate(id=>openUsageSession(usageState.data.sessions.find(s=>s.id===id)),target);
   assert.ok(await page.locator('#usage-session-work-editor').evaluate(n=>n.open));assert.equal(await page.locator('#usage-session-work-select').inputValue(),work);
   await page.keyboard.press('Escape');await page.locator('.wb-link-banner button').click();
-  await page.locator('[data-route=settings]').click();await visibleGroup(page,'sources');
-  assert.equal(await page.getByRole('tab').count(),3);
+  await page.locator('[data-route=settings]').click();await visibleGroup(page,'general');await group(page,'sources');await visibleGroup(page,'sources');
+  assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs=>tabs.map(tab=>tab.id)),['general','sources','alerts','support'].map(key=>'settings-tab-'+key));
   const posts=[];const capture=r=>{if(r.method()==='POST')posts.push(new URL(r.url()).pathname);};page.on('request',capture);
   await page.locator('#settings-tab-sources').focus();await page.keyboard.press('ArrowRight');await visibleGroup(page,'alerts');
   assert.equal(await page.locator('#settings-tab-alerts').evaluate(n=>n===document.activeElement),true);
@@ -82,7 +82,7 @@ try{
   await page.route('**/api/usage/recovery',async route=>{if(route.request().method()!=='GET')return route.continue();const response=await route.fetch();const data=await response.json();data.issue='missing';await route.fulfill({response,json:data});});
   await page.reload();await ready(page);await page.locator('#history-recovery').waitFor();await visibleGroup(page,'support');
   await page.unrouteAll();
-  results.push({lang,compactWorkDefault:true,keyboardDisclosure:true,oneWorkForm:true,failedCreateKeepsDraft:true,createLinkMembership:true,modeDraftsKept:true,addSessionsPreselect:true,threeGroups:true,keyboardTabs:true,noCategoryWrite:true,sourceDraftKept:true,diagnosticSourceReconnectRoutes:true,backupPreviewSurvivesGroupChange:true,backupRestoreAndTotals:true,narrowNoOverflow:true,recoveryStartupIssueReveals:true});
+  results.push({lang,compactWorkDefault:true,keyboardDisclosure:true,oneWorkForm:true,failedCreateKeepsDraft:true,createLinkMembership:true,modeDraftsKept:true,addSessionsPreselect:true,fourGroups:true,keyboardTabs:true,noCategoryWrite:true,sourceDraftKept:true,diagnosticSourceReconnectRoutes:true,backupPreviewSurvivesGroupChange:true,backupRestoreAndTotals:true,narrowNoOverflow:true,recoveryStartupIssueReveals:true});
   await page.close();
  }
  assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);

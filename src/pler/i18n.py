@@ -109,6 +109,12 @@ TEXT = {
         'error.query': 'Choose one period, agent and project.',
         'error.bad_period': 'Choose a valid period.',
         'error.no_snapshot': 'Read the local logs first.',
+        'error.window_missing': 'The desktop window (PLER-Desktop.exe) is missing or could not be started. Run the installer again or extract the complete package into a new folder.',
+        'repair.title': 'Roodof could not open its interface.',
+        'repair.part': 'A file of this package is missing, unreadable or incomplete:',
+        'repair.retry_note': 'Your records and settings were not changed. If another program was using the file, try again.',
+        'repair.repair': 'If this repeats, close Roodof, then run the installer again or extract the complete package into a new folder.',
+        'repair.retry': 'Try again',
         'error.not_found': 'Not found.',
         'error.no_action': 'No such action.',
         'error.update_busy': 'An update is in progress; edits are paused.',
@@ -164,7 +170,7 @@ TEXT = {
                                          '{calls}). That session is a good place to start looking at where usage builds up.'),
         'insight.limits.title': 'Claude Code hit its quota limit',
         'insight.limits.detail': ('Refused at the limit in this period: {count}; the last one {last}. With the Roodof status line '
-                                  'on (pler statusline --install), the page also shows when the quota fills.'),
+                                  'on, the page also shows when the quota fills.'),
         'insight.interrupted.title': 'Interrupted turns',
         'insight.interrupted.detail': ('{agent}: {errors} and {aborted} were recorded alongside {requests}. '
                                        'These are event counts; one request can have multiple events. They do not measure wasted work.'),
@@ -221,7 +227,7 @@ TEXT = {
         'report.reset': '  {window} quota: reset',
         'report.stale': '  {window} quota: last sample {used}% used; current level unknown (old data)',
         'report.limit_hits': 'Claude Code hit its quota limit {0}.',
-        'report.statusline_hint': 'Claude Code does not log its quota percentage. To see it, run once: pler statusline --install',
+        'report.statusline_hint': 'Claude Code does not log its quota percentage. To see it, run once: {command}',
         'report.read': 'Read: {claude}, {codex}.',
         'report.unreadable': 'Not fully read: {count} ({reasons}). Verified records are included; totals may be incomplete.',
         # command line
@@ -349,6 +355,12 @@ TEXT = {
         'error.query': 'Tek dönem, ajan ve proje seçin.',
         'error.bad_period': 'Geçerli bir dönem seçin.',
         'error.no_snapshot': 'Önce yerel kayıtları okuyun.',
+        'error.window_missing': 'Masaüstü penceresi (PLER-Desktop.exe) eksik veya başlatılamadı. Kurulum dosyasını yeniden çalıştır veya paketin tamamını yeni bir klasöre çıkar.',
+        'repair.title': 'Roodof arayüzü açılamadı.',
+        'repair.part': 'Bu paketin bir dosyası eksik, okunamıyor veya yarım:',
+        'repair.retry_note': 'Kayıtların ve ayarların değiştirilmedi. Dosyayı başka bir program kullanıyorsa yeniden dene.',
+        'repair.repair': 'Tekrarlanırsa Roodof’u kapat, kurulum dosyasını yeniden çalıştır veya paketin tamamını yeni bir klasöre çıkar.',
+        'repair.retry': 'Yeniden dene',
         'error.not_found': 'Bulunamadı.',
         'error.no_action': 'İşlem bulunamadı.',
         'error.update_busy': 'Güncelleme sürüyor; düzenlemeler bekliyor.',
@@ -382,9 +394,9 @@ TEXT = {
         'insight.calls_unknown': 'çağrı sayısı bilinmiyor',
         'insight.git.title': 'Oturumlarındaki commit\'ler',
         'insight.tests.title': 'Ajanların testleri nasıl bitti',
-        'insight.tests.detail': ('{sessions} test çalıştırdı. Görünen son çalıştırma {passed} oturumda geçti, {failed} oturumda kaldı; '
+        'insight.tests.detail': ('{sessions} test çalıştırdı. Görünen son çalıştırma {passed} oturumda geçti, {failed} oturumda başarısız oldu; '
                                  '{unknown} oturumda sonuç görünmüyordu (örneğin çıktı başka bir komuta aktarıldı).'),
-        'insight.tests.failed_tokens': ' Kalan testle biten oturumlar {tokens} token kullandı.',
+        'insight.tests.failed_tokens': ' Son testi başarısız olan oturumlar {tokens} token kullandı.',
         'insight.git.detail': ('{sessions} boyunca, ajanların değiştirdiği depolarda {commits} kaydedildi. '
                                'Bunlardan {kept} tanesi hâlâ bir dalda.{rest} Zaman eşleşmesi kimin yaptığını tek başına kanıtlamaz.'),
         'insight.git.off': ' {n} tanesi artık hiçbir dalda değil: düzeltildi (amend), yeniden sıralandı, reset edildi ya da silinen bir dalda kaldı.',
@@ -403,7 +415,7 @@ TEXT = {
                                          'Bu oturum, kullanımın nerede biriktiğini incelemek için bir başlangıç.'),
         'insight.limits.title': 'Claude Code kota sınırına takıldı',
         'insight.limits.detail': ('Bu dönemde sınırda geri çevrilen: {count}; sonuncusu {last}. Roodof durum satırı açıksa '
-                                  '(pler statusline --install) kotanın ne zaman dolacağı da gösterilir.'),
+                                  'kotanın ne zaman dolacağı da gösterilir.'),
         'insight.interrupted.title': 'Yarıda kalan turlar',
         'insight.interrupted.detail': ('{agent}: {requests} yanında {errors} ve {aborted} kaydedildi. '
                                        'Bunlar olay sayılarıdır; bir istekte birden çok olay olabilir. Boşa giden işi ölçmez.'),
@@ -459,7 +471,7 @@ TEXT = {
         'report.reset': '  {window} kota: sıfırlandı',
         'report.stale': '  {window} kota: son ölçüm %{used}; güncel doluluk bilinmiyor (eski veri)',
         'report.limit_hits': 'Claude Code kota sınırına {0} takıldı.',
-        'report.statusline_hint': 'Claude Code kota yüzdesini kaydetmez. Görmek için bir kez: pler statusline --install',
+        'report.statusline_hint': 'Claude Code kota yüzdesini kaydetmez. Görmek için bir kez: {command}',
         'report.read': 'Okunan: {claude}, {codex}.',
         'report.unreadable': 'Tam okunamayan: {count} ({reasons}). Doğrulanabilen kayıtlar dahil; toplamlar eksik olabilir.',
         'cli.open': 'Roodof açık: {0}  (kapatmak için Ctrl+C veya sayfadaki "Kapat")',

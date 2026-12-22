@@ -4,7 +4,7 @@
 
 Detailed behaviour, terminal commands and data rules. For a quick overview with screenshots, see the [README](../README.md).
 
-> In the 0.9.34 candidate, use `roodof` (`Roodof.cmd` in the portable folder). The data folder remains `%LOCALAPPDATA%\pler` and environment variables still use `PLER_*`. The first usage report can open while Git analysis runs. Git counts appear when that analysis completes.
+> In 0.9.35, use `roodof` (`Roodof.cmd` in the portable folder). The data folder remains `%LOCALAPPDATA%\pler` and environment variables still use `PLER_*`. The first usage report can open while Git analysis runs. Git counts appear when that analysis completes.
 
 ## Desktop and failed updates
 

@@ -52,7 +52,11 @@ if int(tag[7:]) < 12:
 embedded = (args.runtime/(tag + '.zip')).is_file()
 extensions = args.runtime if embedded else args.runtime/'DLLs'
 sys.path.insert(0, str(PRODUCT/'src'))
-from pler import __version__
+from pler import __version__, assets
+try:
+    assets.load()
+except assets.Incomplete as problem:
+    parser.error('Page file missing or incomplete: %s. Run npm run build in frontend first.' % problem.name)
 
 out = args.output
 out.mkdir(parents=True)
@@ -83,7 +87,7 @@ else:
 (runtime/(tag + '._pth')).write_text(tag + '.zip\nDLLs\n../app\n', 'utf-8')
 app = out/'app'
 shutil.copytree(PRODUCT/'src'/'pler', app/'pler', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-(app/'start.py').write_text('from pler.cli import main\nraise SystemExit(main())\n', 'utf-8')
+shutil.copy2(PRODUCT/'tools/windows/start.py', app/'start.py')
 (app/'update_worker.py').write_text('from pler.update_worker import main\nraise SystemExit(main())\n','utf-8')
 (app/'update_probe.py').write_text('import sys\nfrom pler.update_worker import probe\nprobe(sys.argv[1],sys.argv[2])\n','utf-8')
 (app/'bootstrap.py').write_text('from pler.update_bootstrap import main\nraise SystemExit(main())\n','utf-8')
@@ -194,6 +198,9 @@ shutil.copy2(out/'PLER.cmd', out/'Roodof.cmd')
     'UI component notices: app/pler/web/THIRD-PARTY.txt; font license: app/pler/web/Manrope-OFL.txt.\n'
     'These component notices grant no new license to the Roodof application.\n'
     'Roodof contact: support@roodof.com\n', 'utf-8')
+# What was copied is what counts: check the output, not only the sources.
+if assets.load(app/'pler/web') != assets.load():
+    raise SystemExit('The packaged page differs from its sources.')
 files = [p for p in out.rglob('*') if p.is_file()]
 manifest = dict(version=__version__,platform='windows-x64',private_candidate=not public_beta,channel=args.channel,signed=False,
                 runtime='CPython '+python_version,desktop='Electron '+desktop_version,files={p.relative_to(out).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()

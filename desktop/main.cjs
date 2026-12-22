@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, dialog, shell, session, nativeTheme, screen, Notification, ipcMain } = require('electron');
 const { randomUUID } = require('node:crypto');
-const { accessURL, localURL, externalURL } = require('./policy.cjs');
+const { accessURL, localURL, externalURL, pageReady } = require('./policy.cjs');
 const windowState = require('./window-state.cjs');
 const { normalizeView } = require('./view-preferences.cjs');
 
@@ -43,11 +43,47 @@ delete process.env.PLER_DESKTOP_URL;
 delete process.env.PLER_DESKTOP_STATE;
 delete process.env.PLER_DESKTOP_SESSION;
 delete process.env.PLER_DESKTOP_PARENT;
-const timeout = setTimeout(() => app.exit(1), 30000);
+// Set for the first start of an updated version: a failure must return to the previous version at once instead of
+// waiting for an answer to a dialog. The version returned to is a normal start and explains its problems.
+const trial = process.env.PLER_DESKTOP_TRIAL === '1';
+delete process.env.PLER_DESKTOP_TRIAL;
+const timeout = setTimeout(fail, 30000);
+
+// Used only when no page can explain the problem. It names no folder, address or system message.
+const WORDS = {
+  en: { title: 'Roodof could not open its window.', missing: 'The interface did not arrive.', crashed: 'The interface stopped unexpectedly.',
+    repair: 'Your records and settings were not changed. If this repeats, close Roodof and run the installer again or extract the complete package into a new folder.',
+    retry: 'Try again', close: 'Close' },
+  tr: { title: 'Roodof penceresi açılamadı.', missing: 'Arayüz yüklenemedi.', crashed: 'Arayüz beklenmedik biçimde durdu.',
+    repair: 'Kayıtların ve ayarların değiştirilmedi. Tekrarlanırsa Roodof’u kapat, kurulum dosyasını yeniden çalıştır veya paketin tamamını yeni bir klasöre çıkar.',
+    retry: 'Yeniden dene', close: 'Kapat' }
+};
+let words = null, asking = false, closed = false;
+const explained = path.join(control || '', 'explained');
+
+// Tells the launcher that the person has already read what went wrong, so it adds no second message.
+function setExplained(on) {
+  try { if (on) fs.writeFileSync(explained, '1'); else fs.rmSync(explained, { force: true }); } catch {}
+}
+
+// Only a click starts another attempt. The box is asynchronous: this process still notices when its owner stops.
+async function explain(reason, retry) {
+  if (closed || asking) return;
+  if (trial) { app.exit(1); return; }
+  asking = true;
+  const text = words || WORDS[app.getLocale().startsWith('tr') ? 'tr' : 'en'];
+  setExplained(true);
+  const { response } = await dialog.showMessageBox({ type: 'error', title: 'Roodof', message: text.title,
+    detail: text[reason] + '\n' + text.repair, buttons: retry ? [text.retry, text.close] : [text.close],
+    defaultId: 0, cancelId: retry ? 1 : 0, noLink: true });
+  asking = false;
+  if (retry && response === 0 && !closed) retry(); else app.exit(1);
+}
 
 function fail() {
   clearTimeout(timeout);
-  dialog.showErrorBox('Roodof', 'The desktop window could not open. Close Roodof and extract the complete package again.');
+  if (closed) return;
+  if (app.isReady()) { explain('missing').catch(() => app.exit(1)); return; }
   app.exit(1);
 }
 
@@ -64,6 +100,7 @@ async function open(value) {
   });
   // Size, position and language from the last run; the address and its key are never stored.
   const remembered = windowState.read(stateFile, screen.getAllDisplays().map(display => display.workArea));
+  words = WORDS[remembered.lang || (app.getLocale().startsWith('tr') ? 'tr' : 'en')];
   // On Windows the system title bar becomes part of the dark app; the page leaves room for its buttons.
   const titleBar = process.platform === 'win32'
     ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#101012', symbolColor: '#b0b0bb', height: 36 } } : {};
@@ -91,15 +128,32 @@ async function open(value) {
   window.webContents.on('will-redirect', (event, target) => {
     if (!localURL(target, url.origin)) event.preventDefault();
   });
+  // Help reads beside the workspace. Its links stay in that one window; going back to the usage page
+  // closes it and returns to the page that is still open, with its focus and unsaved input.
+  let help = null;
+  const usagePage = target => { try { return new URL(target).pathname === '/'; } catch { return false; } };
   window.webContents.setWindowOpenHandler(({ url: target }) => {
     if (localURL(target, url.origin)) {
+      if (help && !help.isDestroyed()) {
+        help.loadURL(target).catch(() => {});
+        if (help.isMinimized()) help.restore();
+        help.focus();
+        return { action: 'deny' };
+      }
       const child = new BrowserWindow({ parent: window, width: 900, height: 750, icon,
-        autoHideMenuBar: true, webPreferences: { session: isolated, nodeIntegration: false,
+        title: 'Roodof', backgroundColor: '#101012', autoHideMenuBar: true, webPreferences: { session: isolated, nodeIntegration: false,
           contextIsolation: true, sandbox: true, webSecurity: true, devTools: false } });
       child.setMenu(null);
       child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      help = child;
+      child.on('closed', () => { if (help === child) help = null; });
       child.webContents.on('will-navigate', (event, dest) => {
         if (!localURL(dest, url.origin)) event.preventDefault();
+        else if (usagePage(dest)) {
+          event.preventDefault();
+          child.close();
+          if (!window.isDestroyed()) { window.focus(); window.webContents.focus(); }
+        }
       });
       child.webContents.on('will-redirect', (event, dest) => {
         if (!localURL(dest, url.origin)) event.preventDefault();
@@ -127,8 +181,7 @@ async function open(value) {
       .catch(() => {}).finally(() => { clearTimeout(timer); finish(); });
   });
   window.once('ready-to-show', () => { window.show(); window.focus(); });
-  window.on('closed', () => app.quit());
-  window.webContents.on('render-process-gone', () => app.exit(1));
+  window.on('closed', () => { closed = true; if (asking) app.exit(0); else app.quit(); });
   // The page reads ?lang= before its own saved choice; the remembered language survives the fresh session.
   const first = new URL(url.href);
   const query = new URLSearchParams();
@@ -136,7 +189,24 @@ async function open(value) {
   if (remembered.tour) query.set('tour', 'seen');
   if (remembered.view) query.set('view', JSON.stringify(remembered.view));
   first.search = query.toString() ? '?' + query : '';
-  await window.loadURL(first.href);
+  // A page that could not start shows its own error with a retry and is not reported as ready.
+  let following = false;
+  const load = () => { window.loadURL(first.href).catch(() => {}); };  // pageReady receives the outcome as events
+  const follow = async () => {
+    following = true;
+    await pageReady(window.webContents, load, {
+      onFailed: () => { if (trial) app.exit(1); else setExplained(true); },
+      onAbsent: reason => explain(reason, load)
+    });
+    following = false;
+    setExplained(false);
+  };
+  // After a good start the same rule holds: say what happened and let the person decide.
+  window.webContents.on('render-process-gone', (_event, details) => {
+    if (!following && !saved && details.reason !== 'clean-exit') explain('crashed', () => follow().catch(() => {}));
+  });
+  clearTimeout(timeout);
+  await follow();
   const budgetNotifications = require('./budget-notifications.cjs').start({ startup, Notification, window, icon });
   window.once('closed', () => budgetNotifications.close());
   // Publish only the native window ID. The launcher can then restore this
@@ -145,7 +215,6 @@ async function open(value) {
   const marker = path.join(control, 'ready.tmp');
   fs.writeFileSync(marker, String(hwnd));
   fs.renameSync(marker, path.join(control, 'ready'));
-  clearTimeout(timeout);
 }
 
 if (!control || !path.isAbsolute(control) || !Number.isSafeInteger(parent) || parent <= 0) {
@@ -159,11 +228,12 @@ if (!control || !path.isAbsolute(control) || !Number.isSafeInteger(parent) || pa
 } else {
   fs.mkdirSync(path.join(control, 'profile'), { recursive: true });
   app.setPath('userData', path.join(control, 'profile'));
+  const leave = () => { if (asking) app.exit(0); else app.quit(); };
   const lifetime = setInterval(() => {
     try {
       process.kill(parent, 0);
-      if (!fs.existsSync(path.join(control, 'running'))) app.quit();
-    } catch { app.quit(); }
+      if (!fs.existsSync(path.join(control, 'running'))) leave();
+    } catch { leave(); }
   }, 500);
   app.on('will-quit', () => { clearInterval(lifetime); clearTimeout(timeout); });
   open(startup).catch(fail);

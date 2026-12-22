@@ -1,6 +1,6 @@
 'use strict';
 const SCREENS = ['sessions', 'work', 'compare', 'overview', 'quota', 'review', 'settings'];
-const FIELDS = ['project', 'tokens', 'status', 'verdict', 'agent', 'ended', 'models', 'calls', 'id'];
+const FIELDS = ['project', 'tokens', 'status', 'test', 'verdict', 'agent', 'ended', 'models', 'calls', 'id'];
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 function normalizeView(raw) {
   raw = object(raw) ? raw : {};

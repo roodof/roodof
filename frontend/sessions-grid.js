@@ -59,9 +59,11 @@ export function mountSessionsGrid({tr,list,inspector}) {
   });return select;
  };
  const fields=[
-  {title:text('Session · click to open','Oturum · açmak için tıkla'),field:'project',minWidth:260,widthGrow:3,formatter:project},
+  {title:text('Session · click to open','Oturum · açmak için tıkla'),field:'project',minWidth:170,widthGrow:3,formatter:project},
   {title:text('Recorded tokens','Kayıtlı token'),field:'tokens',width:133,hozAlign:'right',headerHozAlign:'right',formatter:cell=>node('span','grid-number',formatNum(cell.getValue()))},
-  {title:text('Record status','Kayıt durumu'),field:'status',width:150,formatter:cell=>node('span','grid-status '+cell.getRow().getData().statusKind,cell.getValue())},
+  // Two separate questions: how completely the session was read, and how its last visible test run ended.
+  {title:text('Record quality','Kayıt kalitesi'),field:'status',width:136,formatter:cell=>{const row=cell.getRow().getData(),wrap=node('div','grid-stack');wrap.append(node('span','grid-status '+row.statusKind,cell.getValue()));if(row.stops)wrap.append(node('small','grid-stops',row.stops));return wrap;}},
+  {title:text('Test result','Test sonucu'),field:'test',width:136,formatter:cell=>node('span','grid-status '+cell.getRow().getData().testKind,cell.getValue())},
   {title:text('Review','Değerlendirme'),field:'verdict',width:178,visible:false,formatter:review},
   {title:text('Agent','Ajan'),field:'agent',width:112,visible:false,formatter:cell=>cell.getRow().getData().agentName},
   {title:text('Last active','Son etkinlik'),field:'ended',width:165,visible:false,formatter:cell=>safeDate(cell.getValue())},
@@ -70,12 +72,13 @@ export function mountSessionsGrid({tr,list,inspector}) {
   {title:text('Session code','Oturum kodu'),field:'id',width:140,visible:false,formatter:cell=>node('code','grid-code',cell.getValue().slice(0,8))}
  ];
  let ready=false,signature='',orderSignature='',renderRequest=0,lastWidth=0,adjustingWidth=false,focusRequest=0;
- const savedColumns=getView().columns;
+ const savedColumns=[...getView().columns];
+ if(savedColumns.length&&!savedColumns.some(c=>c.field==='test'))savedColumns.splice(savedColumns.findIndex(c=>c.field==='status')+1||savedColumns.length,0,{field:'test',visible:true,width:136});
  let projectWidth=savedColumns.find(c=>c.field==='project')?.width;
  const grid=new Tabulator(host,{
   height:470,layout:'fitColumns',rowHeight:64,index:'id',data:[],columns:fields.map(f=>({...f})),movableColumns:true,
   columnDefaults:{minWidth:80,resizable:true,vertAlign:'middle',headerSort:false},placeholder:'',
-  persistence:{columns:true},persistenceID:'pler-sessions-columns-v4',persistenceMode:'local',
+  persistence:{columns:true},persistenceID:'pler-sessions-columns-v5',persistenceMode:'local',
   persistenceWriterFunc:(id,type,data)=>{
    if(type!=='columns')return;
    saveView({columns:data.map(c=>({field:c.field,visible:c.visible,...(c.field==='project'?(projectWidth?{width:projectWidth}:{}):{width:c.width})}))});
@@ -101,7 +104,9 @@ export function mountSessionsGrid({tr,list,inspector}) {
   const focused=document.activeElement,focusedId=focused?.closest('.tabulator-row')?.dataset.sessionId;
   const focusedSelector=focused?.matches('.grid-project-name')?'.grid-project-name':focused?.matches('.grid-agent-filter')?'.grid-agent-filter':focused?.matches('.grid-review')?'.grid-review':null;
   const room=innerHeight-host.getBoundingClientRect().top-62;grid.setHeight(Math.max(245,Math.min(760,room)));const changed=Math.abs(lastWidth-host.clientWidth)>2;lastWidth=host.clientWidth;grid.redraw(changed);
-  if(projectWidth){const width=Math.min(projectWidth,Math.max(260,host.clientWidth-300));const column=grid.getColumn('project');if(Math.abs(column.getWidth()-width)>1){adjustingWidth=true;column.setWidth(width);adjustingWidth=false;}}
+  // In a narrow window the identity and the token total fit together; the other columns follow sideways.
+  const narrow=host.clientWidth<520,wanted=projectWidth||(narrow?260:0);
+  if(wanted){const width=narrow?Math.max(170,Math.min(wanted,host.clientWidth-135)):Math.min(wanted,Math.max(260,host.clientWidth-300));const column=grid.getColumn('project');if(Math.abs(column.getWidth()-width)>1){adjustingWidth=true;column.setWidth(width);adjustingWidth=false;}}
   // Opening the inspector changes the grid width and can replace its focused button.
   // Restore that logical control without taking focus from another part of the page.
   if(focusedId&&focusedSelector&&document.activeElement===document.body){const row=grid.getRow(focusedId);if(row)row.getElement().querySelector(focusedSelector)?.focus({preventScroll:true});}
@@ -124,12 +129,11 @@ export function mountSessionsGrid({tr,list,inspector}) {
   const {items:sessions,total,works}=projection;
   const titles=new Map();for(const work of works)for(const id of work.session_ids){if(!titles.has(id))titles.set(id,[]);titles.get(id).push(work.title);}
   const data=sessions.map(s=>{
-   let status=text('Recorded','Kayıtlı'),kind='neutral';
-   if(sessionHasQualityLimits(s)){status=text('Partial records','Sınırlı kayıt');kind='limited';}
-   else if(s.errors||s.aborted){status=text('Errors / stops','Hata / kesinti');kind='limited';}
-   else if(s.checks?.test?.last==='failed'){status=text('Test failed','Test kaldı');kind='failed';}
-   else if(s.checks?.test?.last==='passed'){status=text('Test passed','Test geçti');kind='passed';}
-   return {id:s.id,title:s.title,started:s.started,project:s.project,agent:s.agent,agentName:s.agent==='codex'?'Codex':'Claude Code',ended:s.ended,tokens:s.total_tokens,verdict:s.verdict||'',status,statusKind:kind,models:s.models.map(m=>m.model==='unknown'?text('Unknown','Bilinmiyor'):m.model).join(', '),calls:s.calls_complete?s.calls:null,workTitles:titles.get(s.id)||[]};
+   const limited=sessionHasQualityLimits(s),status=limited?text('Limited record','Sınırlı kayıt'):text('Complete record','Tam kayıt'),kind=limited?'limited':'neutral';
+   const stops=s.errors||s.aborted?text('Errors / stops','Hata / kesinti')+' · '+formatNum(s.errors+s.aborted):'';
+   const run=s.checks?.test,[test,testKind]=!run?.runs?[text('No test seen','Test görülmedi'),'none']:run.last==='failed'?[text('Test failed','Test başarısız'),'failed']:
+    run.last==='passed'?[text('Test passed','Test geçti'),'passed']:[text('Result unknown','Sonuç bilinmiyor'),'none'];
+   return {id:s.id,title:s.title,started:s.started,project:s.project,agent:s.agent,agentName:s.agent==='codex'?'Codex':'Claude Code',ended:s.ended,tokens:s.total_tokens,verdict:s.verdict||'',status,statusKind:kind,stops,test,testKind,models:s.models.map(m=>m.model==='unknown'?text('Unknown','Bilinmiyor'):m.model).join(', '),calls:s.calls_complete?s.calls:null,workTitles:titles.get(s.id)||[]};
   });
   count.textContent=total===data.length?text(`${formatNum(total)} sessions`,`${formatNum(total)} oturum`):text(`${formatNum(data.length)} of ${formatNum(total)} sessions`,`${formatNum(total)} oturumdan ${formatNum(data.length)} gösteriliyor`);
   const next=JSON.stringify(data);

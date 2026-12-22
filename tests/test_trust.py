@@ -29,7 +29,14 @@ FORBIDDEN = {'socket', 'ssl', 'subprocess', 'multiprocessing', 'asyncio', 'ctype
              'ftplib', 'smtplib', 'poplib', 'imaplib', 'telnetlib', 'xmlrpc', 'requests', 'httpx', 'aiohttp', 'urllib3'}
 ONLY_IN = {'http.server': 'server.py', 'webbrowser': 'cli.py'}
 UPDATE_IMPORTS={'updates.py':{'subprocess','ssl','urllib.request'},
-                'update_worker.py':{'ctypes','subprocess','ssl','http.client'},'update_crypto.py':{'ctypes'},'update_bootstrap.py':{'subprocess'},'desktop.py':{'subprocess'}}
+                'update_worker.py':{'ctypes','subprocess','ssl','http.client'},'update_crypto.py':{'ctypes'},'update_bootstrap.py':{'subprocess'},'desktop.py':{'subprocess'},
+                'native_window.py':{'ctypes'}}  # Two libraries and nine functions; pinned by native_problems below.
+# The complete native surface of the single-window rule. A named gate, and raising a window that is already known.
+NATIVE = {'kernel32': {'CreateMutexW', 'CloseHandle'},
+          'user32': {'GetWindowThreadProcessId', 'IsIconic', 'IsWindowVisible', 'ShowWindowAsync', 'SetForegroundWindow',
+                     'GetForegroundWindow', 'GetWindowLongW', 'SetWindowPos', 'FlashWindow'}}
+CTYPES = {'WinDLL', 'WinError', 'POINTER', 'byref', 'get_last_error', 'set_last_error', 'c_void_p', 'c_int', 'c_ulong', 'c_wchar_p'}
+BUILTINS = {'open_gate', 'close_gate', 'focus'}
 PROCESS_CALLS = {'system', 'popen', 'startfile', 'spawnl', 'spawnv', 'execv', 'execl', 'fork'}
 
 
@@ -42,7 +49,72 @@ def imported(tree):
             yield from (item.module + '.' + alias.name for alias in item.names)
 
 
+def native_problems(source):
+    """Everything in native_window.py that is not on the lists above, in words. Empty means the boundary holds.
+
+    A library may only be opened by its literal name into a variable, and that variable may only be used as
+    `library.Function`. So a function cannot be reached by a computed name, an alias, or another loader."""
+    tree, found, libraries = ast.parse(source), [], {}
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            if ast.unparse(node) != 'import ctypes as c':
+                found.append('import: ' + ast.unparse(node))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id not in BUILTINS:
+            found.append('call: ' + node.func.id)
+        elif isinstance(node, ast.Call) and ast.unparse(node.func) == 'c.WinDLL':
+            name, holder = node.args[0] if node.args else None, parents[node]
+            if not (isinstance(name, ast.Constant) and name.value in NATIVE):
+                found.append('library: ' + ast.unparse(node))
+            elif not (isinstance(holder, ast.Assign) and len(holder.targets) == 1 and isinstance(holder.targets[0], ast.Name)):
+                found.append('library use: ' + ast.unparse(node))
+            else:
+                # One variable name stands for one library in the whole file.
+                if libraries.setdefault(holder.targets[0].id, name.value) != name.value:
+                    found.append('library name reused: ' + holder.targets[0].id)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Name):
+            continue
+        used = parents[node]
+        attribute = used.attr if isinstance(used, ast.Attribute) and used.value is node else None
+        if node.id == 'c' and attribute not in CTYPES:
+            found.append('ctypes: ' + str(attribute))
+        elif node.id in libraries and isinstance(node.ctx, ast.Load) and attribute not in NATIVE[libraries[node.id]]:
+            found.append(libraries[node.id] + ': ' + str(attribute))
+        elif node.id.startswith('__'):
+            found.append('name: ' + node.id)
+        if attribute == 'WinDLL' and not isinstance(parents[used], ast.Call):
+            found.append('loader alias')
+    return found
+
+
 class SourceTests(unittest.TestCase):
+    def test_the_single_window_rule_reaches_only_its_listed_native_functions(self):
+        source = (SOURCE/'native_window.py').read_text(encoding='utf-8')
+        self.assertEqual(native_problems(source), [])
+        # The list is not wider than the code: an entry nobody uses would be an open door.
+        for library, functions in NATIVE.items():
+            for name in functions:
+                self.assertRegex(source, r'\b(?:kernel|user)\.%s\b' % name, library)
+
+    def test_any_other_native_use_in_the_window_component_is_refused(self):
+        source = (SOURCE/'native_window.py').read_text(encoding='utf-8')
+        for added in ("    user.SendInput(1, None, 0)", "    kernel = c.WinDLL('kernel32'); kernel.CreateProcessW(None)",
+                      "    c.WinDLL('ws2_32')", "    net = c.WinDLL('wininet'); net.InternetOpenW()", "    c.windll.user32.SendInput(0)",
+                      "    c.CDLL('msvcrt').system(b'x')", "    getattr(user, 'Send' + 'Input')(0)", "    other = user; other.SendInput(0)",
+                      "    user['SendInput'](0)", "    load = c.WinDLL; load('shell32')", "    c.WinDLL('user32').SendInput(0)",
+                      "    user = c.WinDLL('kernel32')", "    c.WinDLL('user' + '32')", "    import subprocess", "    from os import system",
+                      "    __import__('socket')", "    eval('1')", "    exec('import socket')"):
+            with self.subTest(added=added.strip()):
+                self.assertNotEqual(native_problems(source + added + '\n'), [])
+
+    def test_native_calls_stay_forbidden_outside_the_window_component(self):
+        # The instance rule itself, and every other module, still may not import ctypes.
+        self.assertNotIn('ctypes', set(imported(ast.parse((SOURCE/'desktop_instance.py').read_text(encoding='utf-8')))))
+        self.assertIn('ctypes', FORBIDDEN)
+        self.assertEqual({name for name, allowed in UPDATE_IMPORTS.items() if 'ctypes' in allowed},
+                         {'update_worker.py', 'update_crypto.py', 'native_window.py'})
+
     def test_identity_ctypes_use_is_limited_to_two_read_only_volume_queries(self):
         text = (SOURCE/'usage/identities.py').read_text(encoding='utf-8')
         calls = set(re.findall(r'kernel\.(\w+)', text))

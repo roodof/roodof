@@ -25,7 +25,7 @@ from .usage.projects import ProjectRoots, label, labels
 from .usage.records import total, timestamp
 from .usage.reedit import analyze as subsequent_edits, insight as edit_insight
 from .usage.period_usage import analyze as dated_usage
-from .usage.timeline import hourly as hourly_usage, projects_for_day
+from .usage.timeline import before_period, hourly as hourly_usage, projects_for_day
 from .usage.pricing import PRICES_AS_OF
 from .usage.verdicts import Folder, session_code, summary as verdict_summary
 from .usage.identities import IdentityError
@@ -258,6 +258,8 @@ def project_view(sessions, sources, days=30, agent='all', project='all', now=Non
     reedit=subsequent_edits(sessions,rows,timestamp(sources.get('observed_at')) or now)
     observed=timestamp(sources.get('observed_at')) or now
     dated=dated_usage(scoped,observed-timedelta(days=days) if days else None,observed)
+    # The selected sessions can have started earlier. Their earlier responses explain part of the difference from the whole total.
+    dated['selected_before_period_tokens']=before_period(rows,observed-timedelta(days=days) if days else None)
     # Same responses as the dated total, in UTC hours; the page groups them into local days.
     timeline=hourly_usage(scoped,observed-timedelta(days=days) if days else None,observed)
     archive=sources.get('archive') or {}
@@ -446,7 +448,9 @@ class UsageDashboard:
                 checked = sources.check(body['agent'], body['path'])
                 if action == 'check':
                     return checked
-                sources.Store().change(body['expected'], body['agent'], checked['roots'])
+                if not checked['new']:
+                    return dict(ok=False, reason='already')
+                sources.Store().change(body['expected'], body['agent'], checked['new'])
             else:
                 sources.Store().change(body['expected'], remove=body['id'])
             with self.lock:
@@ -465,9 +469,15 @@ class UsageDashboard:
     def budget_view(self):
         with self.lock:
             value = self.budget_monitor().view()
-            titles = self.sources.get('session_titles') or {}
+            watched = {row['id'] for row in value['items']}
+            known = {code: session for session in self.sessions if (code := session_code(session)) in watched} if watched else {}
             for row in value['items']:
-                row['title'] = titles.get(row['id'])  # live display only; never persisted with preferences
+                # Live display only, independent of the screen filters; never persisted with preferences.
+                session = known.get(row['id'])
+                row.update({key: found for key, found in (self._reconnect_row(session, 'en') or {}).items()
+                            if key in ('agent', 'title', 'project', 'started')} if session else
+                           dict(agent=None, title=None, project=None, started=None))
+                row['ended'] = _iso(session.ended) if session else None
             return value
 
     def set_budget(self, identity, metric, limit, expected):
@@ -735,6 +745,12 @@ class UsageDashboard:
             with self.lock:
                 if generation!=self.generation or self._closed:
                     return dict(ok=False,reason='conflict')
+                if result['ok']:
+                    names={session_code(row):row for row in sessions}
+                    for period in result['coverage'].values():
+                        for row in period['listed']:
+                            shown=self._reconnect_row(names[row['id']],'en')
+                            row.update({key:shown[key] for key in ('agent','title','project','started')})
             return result
         except (ValueError,TypeError,OverflowError,OSError):
             return dict(ok=False,reason='invalid')

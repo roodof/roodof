@@ -37,21 +37,21 @@ export function mountUsageTime({ tr, before, loadDayProjects }) {
   const lang = tr ? 'tr-TR' : 'en-US';
   const words = tr ? {
     title: 'Zaman içinde kullanım', note: 'Zamanı kayıtlı yanıtlar, senin saatine göre. Bir güne gel, o günü gör; tıkla, sabitle.',
-    tokens: 'Token', calls: 'Çağrı', period: 'Seçili dönem', unitTokens: 'token', unitCalls: 'çağrı',
-    average: 'Aktif gün ortalaması', share: 'Dönemdeki payı', perDay: 'günde', pinned: 'sabitlendi · bırakmak için tıkla', busiest: 'En yoğun gün', active: 'Aktif gün', none: '—',
+    tokens: 'Token', calls: 'Çağrı', unitTokens: 'token', unitCalls: 'çağrı',
+    average: 'Aktif gün ortalaması', share: 'Dönemdeki payı', perDay: 'günde', pinned: 'sabitlendi · bırakmak için tıkla', busiest: 'En yoğun gün', active: 'Aktif takvim günü', none: '—',
     rhythm: 'Ne zaman çalışıyorsun?', rhythmNote: 'Haftanın günü ve saatine göre toplam. Koyu: az, açık: çok.',
     empty: 'Bu dönemde zamanı kayıtlı yanıt yok.', chart: 'Günlere göre kayıtlı kullanım, ajanlara ayrılmış',
     heat: 'Haftanın günü ve saatine göre kayıtlı kullanım',
-    partial: n => `Grafik yalnız zamanı kayıtlı yanıtları gösterir. ${n} oturumun kullanımının bir kısmı bir zamana bağlanamadı; bu yüzden toplam karttaki değerden küçük olabilir.`,
+    dated: 'Bu dönemde tarihli', range: (from, to, n) => `${from} – ${to} · ${n} takvim günü`, partialDays: 'İlk ve son gün kısmi; yalnız bu saatler arası sayılır.',
     days: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
   } : {
     title: 'Usage over time', note: 'Responses with a recorded time, in your local time. Point at a day to see it; click to pin it.',
-    tokens: 'Tokens', calls: 'Calls', period: 'Selected period', unitTokens: 'tokens', unitCalls: 'calls',
-    average: 'Average per active day', share: 'Share of the period', perDay: 'a day', pinned: 'pinned · click to release', busiest: 'Busiest day', active: 'Active days', none: '—',
+    tokens: 'Tokens', calls: 'Calls', unitTokens: 'tokens', unitCalls: 'calls',
+    average: 'Average per active day', share: 'Share of the period', perDay: 'a day', pinned: 'pinned · click to release', busiest: 'Busiest day', active: 'Active calendar days', none: '—',
     rhythm: 'When do you work?', rhythmNote: 'Totals by weekday and hour. Dark: little, light: a lot.',
     empty: 'No responses with a recorded time in this period.', chart: 'Recorded usage by day, split by agent',
     heat: 'Recorded usage by weekday and hour',
-    partial: n => `The chart shows only responses with a recorded time. Part of the usage of ${n} ${n === '1' ? 'session' : 'sessions'} could not be placed in time, so it can be lower than the total above.`,
+    dated: 'Dated in this period', range: (from, to, n) => `${from} – ${to} · ${n} calendar ${n === '1' ? 'day' : 'days'}`, partialDays: 'The first and last day are partial; only the hours in between count.',
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
   };
   const number = value => Number(value).toLocaleString(lang);
@@ -66,7 +66,7 @@ export function mountUsageTime({ tr, before, loadDayProjects }) {
   head.append(headText, metricHost);
   const stats = el('div', 'ws-time-stats');
   const stat = (label) => { const box = el('div', 'ws-time-stat'), small = el('small', '', label), strong = el('strong'), unit = el('span'); box.append(small, strong, unit); stats.append(box); return { small, strong, unit }; };
-  const main = stat(words.period), callStat = stat(words.average), busiest = stat(words.busiest), active = stat(words.active);
+  const main = stat(words.dated), callStat = stat(words.average), busiest = stat(words.busiest), active = stat(words.active);
   const showMain = metricNumber(main.strong), showCalls = metricNumber(callStat.strong);
   const chartNode = el('div', 'ws-time-chart'); chartNode.setAttribute('role', 'img'); chartNode.setAttribute('aria-label', words.chart);
   const legend = el('div', 'ws-time-legend');
@@ -78,10 +78,11 @@ export function mountUsageTime({ tr, before, loadDayProjects }) {
   const heatNode = el('div', 'ws-rhythm-chart'); heatNode.setAttribute('role', 'img'); heatNode.setAttribute('aria-label', words.heat);
   rhythm.append(rhythmText, heatNode);
   const coverage = el('p', 'section-note ws-time-coverage'); coverage.hidden = true;
+  const range = el('p', 'ws-time-range'); headText.append(range);
   const projectPanel = el('div', 'ws-day-projects'); projectPanel.hidden = true;
   const dayProjects = mountDayProjects({ tr, number, parent: projectPanel, load: loadDayProjects, create: el,
     onSelect: key => pinDay(key) });
-  card.append(head, stats, chartNode, legend, empty, projectPanel, rhythm, coverage);
+  card.append(head, stats, coverage, chartNode, legend, empty, projectPanel, rhythm);
   before.before(card);
 
   let metric = 'tokens', series = null, bars = null, heat = null, focusDay = null, pinned = null;
@@ -157,7 +158,7 @@ export function mountUsageTime({ tr, before, loadDayProjects }) {
     const total = summary(values);
     if (pinned !== null) bars?.dispatchAction({ type: 'downplay' });
     focusDay = null; pinned = null;
-    showStats(words.period, total.tokens, total.calls, total);
+    showStats(words.dated, total.tokens, total.calls, total);
     busiest.strong.textContent = total.best ? dateLabel(total.best.key, true) : words.none;
     busiest.unit.textContent = total.best ? (metric === 'tokens' ? compact(total.best.value) + ' ' + words.unitTokens : number(total.best.value) + ' ' + words.unitCalls) : '';
     active.strong.textContent = number(total.activeDays) + ' / ' + number(keys.length);
@@ -202,8 +203,12 @@ export function mountUsageTime({ tr, before, loadDayProjects }) {
     if (!data?.has_snapshot || !data.timeline) { card.hidden = true; dayProjects.update(null); return; }
     card.hidden = false;
     series = group(data);
-    const partial = data.dated_usage?.unallocated_sessions || 0;
-    coverage.hidden = !partial; coverage.textContent = partial ? words.partial(number(partial)) : '';
+    const relation = datedRelation(data);
+    coverage.hidden = !relation.length; coverage.textContent = relation.join(' ');
+    // A rolling period starts and ends at a time of day, so 7 days touch 8 calendar dates. Say so beside the count.
+    const since = data.dated_usage?.since, cutoff = data.dated_usage?.cutoff;
+    range.hidden = !since || !cutoff;
+    if (!range.hidden) range.textContent = words.range(followDate(since), followDate(cutoff), number(series.keys.length)) + '. ' + words.partialDays;
     draw();
     dayProjects.update(data, series.keys);
     requestAnimationFrame(() => { bars?.resize(); heat?.resize(); });
@@ -214,7 +219,7 @@ export function mountUsageTime({ tr, before, loadDayProjects }) {
   function showPeriod() {
     focusDay = null;
     const total = period();
-    showStats(words.period, total.tokens, total.calls, total);
+    showStats(words.dated, total.tokens, total.calls, total);
   }
   function showDay(key) {
     focusDay = key; const day = series.perDay.get(key);

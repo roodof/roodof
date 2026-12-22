@@ -1,22 +1,124 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-boot="pending">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="pler-session" content="__SESSION_TOKEN__">
   <meta name="pler-backup-max" content="__BACKUP_MAX_BYTES__">
   <meta name="pler-updater" content="__UPDATER_CAPABLE__">
-  <title>Roodof · My usage</title>
-  <link rel="stylesheet" href="/app.css">
-  <link rel="stylesheet" href="/updates.css">
-  <script src="/ui-state.js" defer></script>
-  <script src="/app.js" defer></script>
-  <script src="/updates.js" defer></script>
-  <link rel="stylesheet" href="/workspace.css">
-  <link rel="stylesheet" href="/sessions-grid.css">
-  <script src="/workspace.js" defer></script>
+  <meta name="color-scheme" content="dark">
+  <title>Roodof</title>
+  <!-- The first state of the page and its failure view. They travel inside this document, so no other request can take
+       them away. The server allows exactly these two blocks by their digest (assets.py); keep one of each. -->
+  <style>
+/* A neutral dark loading view in the colour of the desktop window. The application stays laid out (tables measure
+   themselves) but unpainted and unfocusable until it is complete and consistent. */
+html:not([data-boot=ready]){background:#101012;color-scheme:dark}
+html:not([data-boot=ready]) body{background:#101012;margin:0}
+html:not([data-boot=ready]) body>:not(.boot),html:not([data-boot=ready]) body>:not(.boot) *{visibility:hidden!important}
+html[data-boot=ready] .boot{display:none}
+.boot{position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;background:#101012;color:#b0b0bb;font:14px/1.6 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;text-align:center}
+.boot p{margin:0;max-width:46ch}
+.boot-mark{font:600 26px/1 Consolas,monospace;color:#d97757}
+.boot strong{color:#ececf1;font-weight:600}
+.boot code{font:13px/1.6 Consolas,monospace;color:#ececf1}
+html[lang=tr] .boot [lang=en],html:not([lang=tr]) .boot [lang=tr],.boot [hidden]{display:none}
+.boot-error{display:none;gap:14px;justify-items:center}
+html[data-boot=failed] .boot-error{display:grid}
+html[data-boot=failed] .boot-loading{display:none}
+.boot button{min-height:36px;padding:0 16px;border:1px solid #4a4a55;border-radius:6px;background:#1d1d21;color:#ececf1;font:600 13px/1.4 'Segoe UI',system-ui,sans-serif;cursor:pointer}
+.boot button:hover{background:#27272c}
+.boot button:focus-visible{outline:2px solid #d97757;outline-offset:3px}
+  </style>
+  <script>
+(function(){
+  'use strict';
+  const root=document.documentElement;
+  // "Back to usage" inside a help window returns to the page that opened it. That page still holds
+  // its unsaved input; loading a second copy here would not.
+  if(window.name==='roodof-help'&&window.opener&&!window.opener.closed){
+    try{window.opener.focus();}catch(_){}
+    window.close();
+  }
+  // The same order as LANG in app.js: the address, this window, then the saved choice.
+  const read=[()=>new URLSearchParams(location.search).get('lang'),()=>sessionStorage.getItem('pler-lang'),()=>localStorage.getItem('pler-lang')];
+  for(const source of read){let value=null;try{value=source();}catch(_){}if(value==='tr'||value==='en'){root.lang=value;break;}}
+  const lang=root.lang;
+  // Only the page's own file names can appear in the message, never an address or a path.
+  const OWN=/^\/((?:app|updates|workspace|sessions-grid)\.css|(?:ui-state|app|updates|workspace)\.js)$/;
+  const own=address=>{try{return OWN.exec(new URL(address,location.href).pathname)?.[1]||'';}catch(_){return '';}};
+  const source=node=>own(node.href||node.src||'');
+  const loaded=new Set();
+  let settled=false;
+  // One transition per attempt. A retry reloads the document, which starts a new attempt with a new state.
+  function settle(state,part){
+    if(settled)return;
+    settled=true;clearTimeout(limit);
+    if(state==='failed'){
+      window.stop();  // a late answer must not start half of the application behind the error
+      for(const line of document.querySelectorAll('.boot-part'))line.hidden=!part;
+      for(const name of document.querySelectorAll('.boot-part code'))name.textContent=part||'';
+    }
+    root.dataset.boot=state;
+    if(state==='failed')document.getElementById('boot-retry')?.focus();
+  }
+  // Not a delay: a healthy page never waits for it. It ends an attempt whose file is never answered.
+  const limit=setTimeout(()=>settle('failed',[...document.querySelectorAll('link[rel=stylesheet],script[src]')].map(source).find(name=>name&&!loaded.has(name))||(!updaterReady?'updates.js':'')),15000);
+  document.addEventListener('load',event=>{const name=source(event.target);if(name)loaded.add(name);},true);
+  document.addEventListener('error',event=>{const name=source(event.target);if(name)settle('failed',name);},true);
+  addEventListener('error',event=>{const name=event instanceof ErrorEvent&&own(event.filename);if(name)settle('failed',name);});
+  // The last rule of every stylesheet sets its own mark, so a cut or damaged file is noticed even when it "loaded".
+  function unstyled(){
+    const style=getComputedStyle(root);
+    return ['app','updates','workspace','sessions-grid'].find(name=>style.getPropertyValue('--loaded-'+name).trim()!=='1');
+  }
+  // Language, title, heading, menu and the visible section must describe the same screen.
+  function consistent(){
+    const screen=document.body.dataset.screen,active=document.querySelectorAll('.ws-nav [aria-current=page]'),
+      pages=document.querySelectorAll('.ws-page:not([hidden])'),heading=document.querySelector('.workspace-head h1')?.textContent;
+    return Boolean(screen&&heading)&&root.lang===lang&&document.getElementById('lang-toggle')?.textContent===(lang==='tr'?'English':'Türkçe')
+      &&active.length===1&&active[0].dataset.route===screen&&active[0].querySelector('.ws-route-label')?.textContent===heading
+      &&pages.length===1&&pages[0].dataset.page===screen&&document.title.endsWith(heading);
+  }
+  // Both parts must finish, in either order. The updater reads only the local state.
+  let workspaceReady=false, updaterStarted=false, updaterReady=false;
+  function check(){
+    if(settled||!workspaceReady||!updaterReady)return;
+    const missing=unstyled();
+    if(missing)settle('failed',missing+'.css');else settle(consistent()?'ready':'failed');
+  }
+  window.plerBoot=Object.freeze({
+    ready(){workspaceReady=true;check();},
+    updater(initialized){
+      if(updaterStarted||settled)return;
+      updaterStarted=true;
+      Promise.resolve(initialized).then(ok=>{
+        if(ok!==true)return settle('failed','updates.js');
+        updaterReady=true;check();
+      },()=>settle('failed','updates.js'));
+    }
+  });
+  document.addEventListener('DOMContentLoaded',()=>{
+    if(!updaterStarted)settle('failed','updates.js');
+    else if(!workspaceReady)settle('failed','workspace.js');
+  });
+  document.addEventListener('click',event=>{if(event.target.closest?.('#boot-retry'))location.reload();});
+})();
+  </script>
 </head>
 <body>
+  <div class="boot"><span class="boot-mark" aria-hidden="true">∥</span>
+    <p class="boot-loading" role="status"><span lang="en">Opening Roodof…</span><span lang="tr">Roodof açılıyor…</span></p>
+    <div class="boot-error" role="alert"><p lang="en"><strong>Roodof could not open its interface.</strong><br>Your records and settings were not changed. Try again; if this repeats, extract or install the complete package again.</p><p lang="tr"><strong>Roodof arayüzü açılamadı.</strong><br>Kayıtların ve ayarların değiştirilmedi. Yeniden dene; tekrarlanırsa paketin tamamını yeniden çıkar veya kur.</p><p class="boot-part" lang="en" hidden>Damaged part: <code></code></p><p class="boot-part" lang="tr" hidden>Arızalı bileşen: <code></code></p><button id="boot-retry" type="button"><span lang="en">Try again</span><span lang="tr">Yeniden dene</span></button></div></div>
+  <!-- After the view above: a stylesheet still on its way must not keep that view from being painted. -->
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/updates.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/sessions-grid.css">
+  <script src="/ui-state.js" integrity="sha256-vudO+GaraAKmQ98qeAEusuGFWksMU/XfSsBq7ZgPpiA=" defer></script>
+  <script src="/app.js" integrity="sha256-vADhdy+B4R0vNFW6WR79CkVeq64p3OvG6Jp5T2ckDt8=" defer></script>
+  <script src="/updates.js" integrity="sha256-0KRFL3CBHP0Xs1WNwezsNENcytvILai0lGH7plKU74E=" defer></script>
+  <script src="/workspace.js" integrity="sha256-0gP/ySwTmpbx6nh7VlfsW+uxmzxS8JX8CrvXk/78aDc=" defer></script>
   <!-- Visible words come from app.js (I18N) by data-i18n key; the English here is only the default. -->
   <a class="skip" href="#workspace" data-i18n="skip">Skip to content</a>
   <header class="topbar">
@@ -64,7 +166,7 @@
           <p class="section-note" data-i18n="coverage_boundary">Roodof cannot tell whether logs were deleted before its first read. It cannot recover records it never read. A successful read does not prove complete account history.</p>
           <button id="usage-quality-show" class="text-button quality-jump" hidden data-i18n="quality_show">Show affected sessions</button>
           <a id="usage-coverage-help" href="/help#coverage" data-i18n="coverage_help">How to check or recover records</a>
-          <details id="usage-quality-details" hidden><summary data-i18n="coverage_details">Recorded quality reasons</summary><p id="usage-quality" class="section-note"></p></details>
+          <details id="usage-quality-details" open hidden><summary data-i18n="coverage_details">Recorded quality reasons</summary><ul id="usage-quality" class="section-note"></ul></details>
         </section>
         <section id="usage-insights" class="usage-panel usage-insights" hidden></section>
         <section id="usage-work-items" class="usage-panel work-items" aria-labelledby="usage-work-title">

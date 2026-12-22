@@ -14,10 +14,11 @@ function TactileButton({children,...props}) {
  const reduced=useReducedMotion();
  return <motion.button type="button" whileTap={reduced?undefined:{scale:.98}} transition={reduced?{duration:0}:selectionSpring} {...props}>{children}</motion.button>;
 }
-export function mountNavigation(host,routes,words,onSelect) {
+// The first route is resolved before mounting, so no other item is ever drawn as the current page.
+export function mountNavigation(host,routes,words,initial,onSelect) {
  let updateActive,updateWarning;
  function Navigation(){
-  const [active,setActive]=useState('sessions'),[warning,setWarning]=useState({count:0,text:''});
+  const [active,setActive]=useState(initial),[warning,setWarning]=useState({count:0,text:''});
   updateActive=setActive;updateWarning=setWarning;
   const id=useId(),reduced=useReducedMotion();
   return <MotionConfig reducedMotion="user"><LayoutGroup id={id}>
@@ -31,7 +32,8 @@ export function mountNavigation(host,routes,words,onSelect) {
   </LayoutGroup></MotionConfig>;
  }
  const root=createRoot(host);flushSync(()=>root.render(<Navigation/>));
- return {setActive:name=>updateActive(name),setWarning:(count,text)=>updateWarning({count,text})};
+ // The heading changes in the same step, so the menu must not follow a moment later.
+ return {setActive:name=>flushSync(()=>updateActive(name)),setWarning:(count,text)=>updateWarning({count,text})};
 }
 export function mountSegments(host,items,initialValue,onSelect,{tabPrefix}={}){
  let update;

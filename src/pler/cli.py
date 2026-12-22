@@ -92,7 +92,12 @@ def _serve_once(port, browser, lang, dashboard, desktop, profile=None, instance=
     from .update_worker import startup_ready
     try:
         if desktop:
-            open_window()
+            try:
+                open_window()
+            except OSError:
+                # The launcher shows this text; the system's own message would contain the folder.
+                print(say(lang, 'error.window_missing'), file=sys.stderr)
+                return 1, None
             # Start while Electron loads the document instead of waiting for
             # the first view request and a second round trip from the page.
             if dashboard is None and server.dashboard.state == 'idle':
@@ -105,7 +110,8 @@ def _serve_once(port, browser, lang, dashboard, desktop, profile=None, instance=
         pass
     finally:
         for instance in window:
-            if instance.process.poll() not in (None, 0) or not server.desktop_ready.is_set():
+            if ((instance.process.poll() not in (None, 0) or not server.desktop_ready.is_set())
+                    and not instance.explained()):
                 desktop_errors.append(True)
             instance.close()
         server.dashboard.close(timeout=0)

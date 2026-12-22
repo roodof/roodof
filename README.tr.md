@@ -13,7 +13,7 @@ Claude Code ve Codex'in ne kullandığını, bilgisayarındaki kendi kayıtları
 
 **Neler gösterir**
 
-- **İş akışındaki değişikliği karşılaştır.** Bir aracı veya talimatı değiştirdiğin tarihi seç. Önceki ve sonraki yedi günde yanıt ve oturum başına token kullanımını aynı proje, ajan ve model için karşılaştır. Benzer görevleri seç. Tek başına fark, nedenini göstermez.
+- **İş akışındaki değişikliği karşılaştır.** Bir aracı veya talimatı değiştirdiğin tarihi seç. Önceki ve sonraki yedi günde yanıt ve oturum başına token kullanımını aynı proje, ajan ve model için karşılaştır. Benzer görevleri seç; sonuç, bağlı her oturumun neden hesaba katıldığını veya katılmadığını listeler. Tek başına fark, nedenini göstermez.
 - Claude Code ve Codex için günlük token kullanımı, yan yana
 - **Güne göre projeler:** bir gün seç, en çok token kullanan repoyu gör
 - Proje ve modele göre token; 5 saatlik ve haftalık kotanın gidişi
@@ -27,11 +27,11 @@ Claude Code ve Codex'in ne kullandığını, bilgisayarındaki kendi kayıtları
 
 ## Windows'ta başlarken
 
-**0.9.34 yerel sürümü** · Aynı Windows kurulumunu yeniden açtığında mevcut pencere öne gelir. Güncelleme tamamlanamazsa Roodof nedenini ve nasıl yeniden deneyebileceğini gösterir. Aşağıdaki herkese açık indirme bağlantısı hâlâ 0.9.33 sürümüne aittir.
+**0.9.35 · Windows erken beta** · Roodof açılışta betiklerin bütünlüğünü ve güncelleme düğmesinin çalıştığını doğrular. Bir bileşen bozuksa adını ve yeniden deneme seçeneğini gösterir. Aynı Windows kurulumunu tekrar açtığında mevcut pencere öne gelir.
 
-> **Roodof kullanıyorsan** 0.9.33 güncellemesini **Ayarlar → Genel → Güncellemeler** bölümünden kontrol et. Git geçmişi incelenirken kullanım ve hesap kotaları açılır.
+> **Roodof kullanıyorsan** 0.9.35 güncellemesini **Ayarlar → Genel → Güncellemeler** bölümünden kontrol et. Git geçmişi incelenirken kullanım ve hesap kotaları açılır.
 
-1. **[Roodof-Setup-0.9.33.exe](https://roodof.com/downloads/Roodof-Setup-0.9.33.exe)** dosyasını indir. Yalnız senin kullanıcı hesabına kurulur: yönetici izni ve ayrı Python kurulumu gerekmez.
+1. **[Roodof-Setup-0.9.35.exe](https://roodof.com/downloads/Roodof-Setup-0.9.35.exe)** dosyasını indir. Yalnız senin kullanıcı hesabına kurulur: yönetici izni ve ayrı Python kurulumu gerekmez.
 2. Kurulum dosyası henüz kod imzalı değil, bu yüzden Windows SmartScreen uyarı gösterebilir. İndirmeye güveniyorsan **Ek bilgi → Yine de çalıştır** seç. Dosya boyutları ve SHA-256 değerleri [roodof.com](https://roodof.com/tr/) sayfasında.
 3. Roodof'u Başlat'tan veya masaüstü kısayolundan aç ve **Oturumlarını gör** seç. Bir şey görünmezse filtreleri genişlet ya da **Kayıt klasörü ekle** ile başka bir klasör seç (örneğin çalışan bir WSL dağıtımı).
 
@@ -43,19 +43,19 @@ Ayrıntı: [kurulum ve güncelleme](docs/SETUP.md) · [masaüstü kapsamı](docs
 
 ### Kullanım: bugünün tokenları nereye gitti
 
-**Kullanım** ekranı (en üstteki görsel) Claude Code ve Codex'i tek grafikte gösterir. Bir güne tıkla ya da **Güne göre projeler** bölümünden seç; o gün her projede kaydedilen tokenları gör. Ajana, döneme (7, 30, 90 gün veya tümü) ve projeye göre filtrele.
+**Kullanım** ekranı (en üstteki görsel) Claude Code ve Codex'i tek grafikte gösterir. Bir güne tıkla ya da **Güne göre projeler** bölümünden seç; o gün her projede kaydedilen tokenları gör. Ajana, döneme (7, 30, 90 gün veya tümü) ve projeye göre filtrele. Dönemler son okuma saatinden geriye sayılır; grafik başlangıç ve bitişini, seçili oturumların tam toplamını ve tarihlenebilen bölümünü birlikte yazar.
 
 ### Oturum ayrıntısı ve kullanım uyarısı
 
 ![Token dökümü, API fiyat karşılığı, kullanım uyarısı ve iş bağlantısıyla oturum ayrıntısı](docs/screenshots/session-details.jpg)
 
-Herhangi bir oturumu açıp girdi, önbellek ve çıktı tokenlarını ve API fiyat karşılığını gör. İstersen token veya dolar uyarısı kur: Roodof açıkken %80 ve %100'de uyarır, ajanı durdurmaz. Oturumu **İşe yaradı** ya da **Boşa gitti** diye işaretleyerek boşa giden oturumların ne tuttuğunu gör ve oturumu bir işe bağla.
+Herhangi bir oturumu açıp girdi, önbellek ve çıktı tokenlarını ve API fiyat karşılığını gör. İstersen token veya dolar uyarısı kur: Roodof açıkken %80 ve %100'de uyarır, ajanı durdurmaz. Kaydetmediğin eşik, uygulama açıkken o oturumda durur. Oturumu **İşe yaradı** ya da **Boşa gitti** diye işaretleyerek boşa giden oturumların ne tuttuğunu gör ve oturumu bir işe bağla.
 
 ### Oturumlar
 
 ![Proje, ajan, zaman ve kaydedilen tokenla oturum listesi](docs/screenshots/sessions.jpg)
 
-Proje, model veya oturum koduyla ara. Son etkinliğe, başlangıca, tokena ya da hata ve kesintilere göre sırala.
+Proje, model veya oturum koduyla ara. Son etkinliğe, başlangıca, tokena ya da hata ve kesintilere göre sırala. Kayıt kalitesi ve test sonucu ayrı sütunlardadır. Dar pencerede filtreler tek satıra katlanır.
 
 ### Hesap kotaları
 
@@ -63,7 +63,7 @@ Proje, model veya oturum koduyla ara. Son etkinliğe, başlangıca, tokena ya da
 
 0.9.33’te çubuklar **kalan kotayı** gösterir. Her kartta yenilenme saatini ve son ölçüm zamanını görebilirsin. Tahmini dolum saati geçerse yalnızca tahmin kalkar. Kota yenilendiğinde veya ölçüm eskidiğinde Roodof yeni veri bekler.
 
-Bir kez kontrol etmek için **Kayıtları yenile**, uygulama açıkken takip etmek için **Yeni ölçümleri izle** seçeneğini kullan. Codex kota değerlerini yerel kayıtlara yazar. Claude Code için terminalde bir kez `roodof statusline --install` çalıştır. Token tüketimi tek başına kalan kotayı göstermez. Fiyat karşılaştırmasını **Planlar ve token dağılımı** altında bulabilirsin.
+Bir kez kontrol etmek için **Kayıtları yenile**, uygulama açıkken takip etmek için **Yeni ölçümleri izle** seçeneğini kullan. Codex kota değerlerini yerel kayıtlara yazar. Hiç ölçüm yoksa kart nedenini gösterir. Claude Code için kartta gösterilen, kendi kurulumuna ait komutu terminalde bir kez çalıştır (Windows paketinde `Roodof.cmd statusline --install`). Kotalar hesap genelidir, ekran filtrelerinden etkilenmez. Token tüketimi tek başına kalan kotayı göstermez. Fiyat karşılaştırmasını **Planlar ve token dağılımı** altında bulabilirsin.
 
 ### Çalışmalarım ve kayıt incelemesi
 

@@ -4,7 +4,7 @@
 
 Ayrıntılı davranış, terminal komutları ve veri kuralları. Ekran görüntülü kısa tanıtım için [README](../README.tr.md).
 
-> 0.9.34 adayında `roodof` komutunu kullan. Taşınabilir pakette karşılığı `Roodof.cmd` dosyasıdır. Veri klasörü `%LOCALAPPDATA%\pler`, ortam değişkenleri `PLER_*` olarak kalır. İlk kullanım raporu Git incelemesi devam ederken açılabilir. İnceleme bitince Git sonuçları eklenir.
+> 0.9.35 sürümünde `roodof` komutunu kullan. Taşınabilir pakette karşılığı `Roodof.cmd` dosyasıdır. Veri klasörü `%LOCALAPPDATA%\pler`, ortam değişkenleri `PLER_*` olarak kalır. İlk kullanım raporu Git incelemesi devam ederken açılabilir. İnceleme bitince Git sonuçları eklenir.
 
 ## Masaüstü ve güncelleme hataları
 

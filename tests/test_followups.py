@@ -75,6 +75,27 @@ class MeasurementTests(unittest.TestCase):
         members.pop()
         self.assertEqual(result()['comparison'],dict(cohorts=[],limitations=['small_sample']))
 
+    def test_every_linked_session_is_counted_or_has_one_reason_and_the_numbers_stay(self):
+        before,after=samples(),[session(3+i,NOW+timedelta(days=i),50) for i in range(3)]
+        def result(rows,members=None):
+            return f.compare_at(rows,members or [session_code(s) for s in rows],NOW,NOW+f.WINDOW,{},similar=True)
+        plain=result(before+after)
+        outside,unfinished,unknown=session(20,NOW-timedelta(days=40)),session(21,NOW-timedelta(days=1)),session(22,NOW+timedelta(days=1))
+        unfinished._usage_events=[]
+        unknown.models={};unknown.model_tokens={}
+        rows=before+after+[outside,unfinished,unknown]
+        wide=result(rows,[session_code(s) for s in rows]+['a'*24])
+        for period in ('before','after'):
+            part=wide['coverage'][period]
+            self.assertEqual(part['linked'],10)
+            self.assertEqual(part['missing'],1)
+            self.assertEqual(part['counted']+part['missing']+sum(part['reasons'].values()),part['linked'])
+            self.assertEqual(len(part['listed'])+part['omitted'],sum(part['reasons'].values()))
+            self.assertLessEqual(set(part['reasons']),set(f.SKIPPED))
+        far=result(before+after+[outside])
+        self.assertEqual(far['comparison'],plain['comparison'])
+        self.assertEqual(far['coverage']['before']['reasons'],dict(outside_period=4))
+
     def test_shorter_responses_can_use_more_tokens_per_session_across_the_same_boundary(self):
         rows=[]
         for i in range(3):
