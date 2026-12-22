@@ -13,7 +13,7 @@ See what Claude Code and Codex used, from their own logs on your computer: token
 
 **What it shows**
 
-- **Compare a workflow change.** Choose the date you changed a tool or instruction. Compare tokens per response and per session across the seven days on each side, grouped by project, agent and model. Use similar tasks. A difference alone cannot establish what caused it.
+- **Compare a workflow change.** Choose the date you changed a tool or instruction. Compare tokens per response and per session across the seven days on each side, grouped by project, agent and model. Use similar tasks; the result lists why each linked session was or was not counted. A difference alone cannot establish what caused it.
 - Tokens per day for Claude Code and Codex, side by side
 - **Projects by day:** pick a day and see which repo used the most tokens
 - Tokens by project and model, and where your 5-hour and weekly quota is heading
@@ -27,11 +27,11 @@ See what Claude Code and Codex used, from their own logs on your computer: token
 
 ## Windows quick start
 
-**0.9.34 local build** · Opening the same Windows installation again brings its window forward. If an update fails, Roodof explains the cause and how to retry. The public download below is still 0.9.33.
+**0.9.35 · Windows early beta** · The app verifies the scripts and checks that the update controls are usable before reporting a healthy startup. A damaged component is named on the retry screen. Opening the same Windows installation again brings its window forward.
 
-> **Already using Roodof?** Open **Settings → General → Updates** to check for 0.9.33. Usage and account limits appear while Git history loads.
+> **Already using Roodof?** Open **Settings → General → Updates** to check for 0.9.35. Usage and account limits appear while Git history loads.
 
-1. Download **[Roodof-Setup-0.9.33.exe](https://roodof.com/downloads/Roodof-Setup-0.9.33.exe)**. It installs for your user only: no administrator rights and no separate Python needed.
+1. Download **[Roodof-Setup-0.9.35.exe](https://roodof.com/downloads/Roodof-Setup-0.9.35.exe)**. It installs for your user only: no administrator rights and no separate Python needed.
 2. The installer is not code-signed yet, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** if you trust the download. The file sizes and SHA-256 hashes are listed on [roodof.com](https://roodof.com/).
 3. Open Roodof from Start or the desktop shortcut and choose **See your sessions**. If nothing appears, widen the filters or use **Add a log folder** (for example a running WSL distribution).
 
@@ -43,19 +43,19 @@ More: [installation and updates](docs/SETUP.md) · [desktop scope](docs/DESKTOP.
 
 ### Usage: where today's tokens went
 
-The **Usage** screen (shown at the top) puts Claude Code and Codex on one chart. Click a day, or pick it under **Projects by day**, to see the recorded tokens per project for that day. Filter by agent, period (7, 30 or 90 days, or all time) and project.
+The **Usage** screen (shown at the top) puts Claude Code and Codex on one chart. Click a day, or pick it under **Projects by day**, to see the recorded tokens per project for that day. Filter by agent, period (7, 30 or 90 days, or all time) and project. Periods count back from the last read; the chart states its start and end, and names the selected sessions' full total together with the part that can be dated.
 
 ### Session details and usage alerts
 
 ![Session details with token breakdown, API price equivalent, usage alert and work link](docs/screenshots/session-details.jpg)
 
-Open any session to see its input, cache and output tokens and its API price equivalent. Set an optional token or dollar alert: Roodof warns at 80% and 100% while it is open. It does not stop the agent. Mark a session **Useful** or **Wasted** to see what wasted sessions cost, and link it to a piece of work.
+Open any session to see its input, cache and output tokens and its API price equivalent. Set an optional token or dollar alert: Roodof warns at 80% and 100% while it is open. It does not stop the agent. An unsaved threshold stays with its session while the app is open. Mark a session **Useful** or **Wasted** to see what wasted sessions cost, and link it to a piece of work.
 
 ### Sessions
 
 ![Session list with project, agent, time and recorded tokens](docs/screenshots/sessions.jpg)
 
-Search by project, model or session code. Sort by last activity, start, tokens, or errors and interruptions.
+Search by project, model or session code. Sort by last activity, start, tokens, or errors and interruptions. Record quality and test result have separate columns. In a narrow window the filters fold into one line.
 
 ### Account limits
 
@@ -63,7 +63,7 @@ Search by project, model or session code. Sort by last activity, start, tokens, 
 
 In 0.9.33, each bar shows how much quota is **left**. Check the reset time and the timestamp of the last reading. An expired forecast disappears without hiding a recent reading. After a reset or an expired reading, Roodof waits for new data.
 
-Choose **Read logs again** for a one-time check or **Watch for new readings** to keep checking while the app is open. Codex supplies readings through local logs. For Claude Code, run `roodof statusline --install` once in a terminal. Token activity alone cannot tell Roodof your remaining allowance. Expand **Plans and token breakdown** for the cost comparison.
+Choose **Read logs again** for a one-time check or **Watch for new readings** to keep checking while the app is open. Codex supplies readings through local logs. Without any reading, the card states the reason. For Claude Code, run the command shown on the card once in a terminal; it belongs to your installation (`Roodof.cmd statusline --install` in the Windows package). Limits are account-wide and ignore the page filters. Token activity alone cannot tell Roodof your remaining allowance. Expand **Plans and token breakdown** for the cost comparison.
 
 ### My work and record review
 

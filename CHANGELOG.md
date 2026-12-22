@@ -1,3 +1,18 @@
+# Roodof 0.9.35 — Windows early beta, 22 December 2026
+
+- Open the same installation again to bring its existing window forward. If an update fails, Roodof explains the failure and offers a retry.
+- The package builder, update preflight and browser verify each application script. Even syntactically valid truncation of updates.js triggers recovery. A portable window waits for the local update controls before signalling readiness.
+
+- Startup shows one finished frame in the saved language and page, or an error that names the damaged part, with a retry. A file missing from the package opens a repair page. A window that cannot open or stops shows a Windows message instead of an empty window.
+- An updated version is accepted only after its interface is complete and usable. Otherwise Roodof returns to the previous version.
+- Help opens in one window and returns to the same place. The local server queues the page's requests while a scan keeps it busy.
+- Unsaved alert thresholds stay with their session. Watched sessions show their name, agent and date.
+- Past-change comparisons explain every linked session. Dates use local time throughout.
+- The Usage page states the full total, its dated part and the difference, with the exact start and end of the period. Chart links open the sessions behind the chart.
+- Review warnings come from one classification and name their units. Record quality and test results are separate columns.
+- Account limits state their scope, follow the live watch, explain missing readings and show one setup command for the installed copy.
+- Folder checks separate already-read and new folders. My work puts the selected work first. Narrow windows keep the first session and every settings tab in view.
+
 # Roodof 0.9.34 — Local Windows build
 
 - Launching the same desktop installation again restores and raises the existing window, keeping the open view and drafts. Terminal reports continue to work separately.

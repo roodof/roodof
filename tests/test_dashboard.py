@@ -191,7 +191,8 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.server.server_address[0], '127.0.0.1')
         code, headers, page = self.request('/')
         self.assertEqual(code, 200)
-        self.assertIn('Roodof · My usage', page.decode())
+        self.assertIn('<title>Roodof</title>', page.decode())
+        self.assertGreaterEqual(self.server.request_queue_size, 16)  # the page opens its files at once
         self.assertNotIn(self.server.token, page.decode())
         self.assertIn("default-src 'self'", headers['Content-Security-Policy'])
         for path in ('/app.js', '/app.css'):
@@ -232,7 +233,10 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(data['totals']['total_tokens'], 120)
         self.assertNotIn(SECRET, json.dumps(data))
         self.assertIn('pler-kullanim-ozeti.json', self.request('/api/usage/export?days=0&lang=tr')[1]['Content-Disposition'])
+        self.server.claude_setup = dict(command='C:/invented/Roodof.cmd', shell='PowerShell')
+        self.assertIn(b'C:/invented/Roodof.cmd', self.request('/api/usage?days=0')[2])
         code, headers, body = self.request('/api/usage/export?days=0&agent=codex')
+        self.assertNotIn(b'C:/invented', body)  # an installation path stays out of every report
         self.assertEqual(code, 200)
         self.assertIn('pler-usage-summary.json', headers['Content-Disposition'])
         self.assertNotIn('project_options', json.loads(body))

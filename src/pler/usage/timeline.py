@@ -67,3 +67,16 @@ def projects_for_day(sessions, start, end, since, cutoff):
                 continue
             projects[session.project] += sum(event['tokens'].get(key) or 0 for key in ADDED)
     return projects, boundary_calls
+
+
+def before_period(sessions,since):
+    """Tokens of these sessions in responses dated before the period: known in time, so not a gap in the records."""
+    since=_utc(since) if since is not None else None
+    if since is None: return 0
+    tokens=0
+    for session in sessions:
+        if session.started and session.started>=since or _reason(session) is not None: continue
+        for event in getattr(session,'_usage_events',()):
+            at=_utc(event['at'])
+            if at is not None and at<since: tokens+=sum(event['tokens'].get(key) or 0 for key in ADDED)
+    return tokens

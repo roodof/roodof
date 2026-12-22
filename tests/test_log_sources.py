@@ -54,6 +54,33 @@ class LogSourceTests(IsolatedMetadata):
         self.assertEqual(set(sources.check('codex', str(self.root/'extra'))['roots']),
                          {str(self.root/'extra/sessions'), str(self.root/'extra/archived_sessions')})
 
+    def test_check_and_add_agree_on_which_folders_are_already_read(self):
+        # The home folder and its log folder are one source; so is another letter case on Windows.
+        paths = [self.claude, self.claude.parent]
+        if sources.os.name == 'nt':
+            paths.append(Path(str(self.claude).swapcase()))
+        for path in paths:
+            with self.subTest(path=path.name):
+                seen = sources.check('claude-code', str(path))
+                self.assertTrue(seen['known'])
+                self.assertEqual(seen['new'], [])
+        root = self.extra()
+        self.assertEqual(sources.check('codex', str(root.parent))['new'], [str(root)])
+        dashboard = UsageDashboard(Rescan())
+        def add():
+            result = dashboard.source_action(dict(action='add', agent='codex', path=str(root.parent),
+                                                  expected=sources.revision(sources.Store().read())))
+            join_scan(dashboard)
+            return result
+        self.assertTrue(add()['ok'])
+        self.assertEqual(add()['reason'], 'already')
+        archived = root.parent/'archived_sessions'
+        archived.mkdir()
+        mixed = sources.check('codex', str(root.parent))
+        self.assertEqual((mixed['known'], mixed['new']), ([str(root)], [str(archived)]))
+        self.assertTrue(add()['ok'])
+        self.assertEqual(len(sources.Store().read()), 2)
+
     def test_removal_keeps_original_logs_and_retained_metadata(self):
         extra = self.extra(); self.add(extra); scan()
         before = (self.cache/archive.FILENAME).read_bytes()
@@ -144,7 +171,7 @@ class LogSourceTests(IsolatedMetadata):
                 patch.object(Path,'stat',side_effect=directory),patch.object(Path,'is_dir',return_value=False), \
                 patch.object(sources.os,'scandir',side_effect=entries):
             result=sources.check('codex',root)
-        self.assertEqual(result,dict(ok=True,roots=[root],kind='wsl'))
+        self.assertEqual(result,dict(ok=True,roots=[root],kind='wsl',known=[],new=[root]))
 
     def test_saved_wsl_root_registers_existing_capability_for_extra_discovery(self):
         from pler.usage import codex,discovery

@@ -283,6 +283,29 @@ def command():
     return '"%s" -I -S "%s"' % (Path(sys.executable).as_posix(), Path(__file__).resolve().as_posix())
 
 
+def setup_command():
+    """One line that a person can paste to set the status line up from this very installation, or None.
+
+    Nothing is started. A name on PATH can belong to another installation, so only the launcher beside this
+    Python (or in the portable folder) is offered, by full path."""
+    import shlex
+    import sysconfig
+    from .updates import portable_root
+    windows = os.name == 'nt'
+    try:
+        root = portable_root()
+        launchers = ([root / 'Roodof.cmd'] if root is not None else
+                     [Path(sysconfig.get_path('scripts')) / (name + ('.exe' if windows else '')) for name in ('roodof', 'pler')])
+        found = next((path for path in launchers if path.is_file()), None)
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+    if found is None:
+        return None
+    if windows:  # PowerShell: the call operator runs a quoted path; a single quote is doubled inside one.
+        return dict(command="& '%s' statusline --install" % str(found).replace("'", "''"), shell='PowerShell')
+    return dict(command='%s statusline --install' % shlex.quote(str(found)), shell='terminal')
+
+
 def _ours(value):
     return value == dict(type='command', command=command())
 

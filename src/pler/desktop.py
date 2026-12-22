@@ -22,8 +22,14 @@ class Window:
         self.control = Path(self.session.name)
         (self.control / 'running').write_text('1', encoding='ascii')
         env = os.environ.copy()
-        for name in ('ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_PATH'):
+        # The first start of an updated version ends at once when it fails, so that the updater can return to the
+        # previous one. That previous version ('rolled_back') starts like any other and explains its problems.
+        trial = env.get('PLER_UPDATE_RESULT') == 'updated' and bool(env.get('PLER_UPDATE_STAGE'))
+        for name in ('ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_PATH', 'PLER_DESKTOP_TRIAL',
+                     'PLER_UPDATE_STAGE', 'PLER_UPDATE_NONCE', 'PLER_UPDATE_RESULT'):
             env.pop(name, None)
+        if trial:
+            env['PLER_DESKTOP_TRIAL'] = '1'
         # Windows GUI Electron does not inherit stdin reliably. A process-private environment
         # carries the credential; the temporary directory holds only nonsecret lifetime markers.
         env.update(PLER_DESKTOP_URL=server.access_url, PLER_DESKTOP_SESSION=str(self.control),
@@ -45,8 +51,10 @@ class Window:
         threading.Thread(target=self._ready, args=(server,), daemon=True).start()
 
     def _ready(self, server):
-        deadline = time.monotonic() + 30
-        while self.process.poll() is None and time.monotonic() < deadline:
+        # A window whose page failed to open stays without this marker until a retry in it succeeds.
+        # The updater applies its own deadline, so waiting here never reports a failed start as ready.
+        quick = time.monotonic() + 30
+        while self.process.poll() is None:
             ready = self.control / 'ready'
             if ready.is_file():
                 if getattr(server, 'desktop_instance', None) is not None:
@@ -58,11 +66,15 @@ class Window:
                         pass  # The window may have closed during startup.
                 server.desktop_ready.set()
                 return
-            time.sleep(.1)
+            time.sleep(.1 if time.monotonic() < quick else 1)
 
     def _watch(self, server):
         self.process.wait()
         server.shutdown()
+
+    def explained(self):
+        """True once the window itself told the person what went wrong."""
+        return (self.control / 'explained').is_file()
 
     def close(self):
         (self.control / 'running').unlink(missing_ok=True)

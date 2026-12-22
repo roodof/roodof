@@ -163,6 +163,53 @@ class DesktopTests(unittest.TestCase):
                 self.assertFalse(control.exists())
                 child.terminate.assert_not_called()
 
+    @staticmethod
+    def _started(folder, **environment):
+        child = Mock(); child.poll.return_value = None
+        exe = Path(folder)/'PLER-Desktop.exe'; exe.write_bytes(b'invented')
+        with patch('pler.desktop.executable_path', return_value=exe), patch('pler.desktop.threading.Thread'), \
+             patch('pler.desktop.subprocess.Popen', return_value=child) as spawn, patch.dict('os.environ', environment):
+            window = Window(Mock(access_url='http://127.0.0.1:49152/#access=' + 'a'*64))
+        return window, spawn.call_args[1]['env']
+
+    def test_only_the_first_start_of_an_updated_version_gives_up_without_asking(self):
+        handoff = dict(PLER_UPDATE_STAGE='invented', PLER_UPDATE_NONCE='b'*48)
+        with tempfile.TemporaryDirectory() as folder:
+            for environment, expected in ((dict(handoff, PLER_UPDATE_RESULT='updated'), '1'), (dict(handoff, PLER_UPDATE_RESULT='rolled_back'), None),
+                                          (dict(PLER_UPDATE_RESULT='updated'), None), (dict(PLER_DESKTOP_TRIAL='1'), None)):
+                with self.subTest(environment=sorted(environment)):
+                    window, env = self._started(folder, **environment)
+                    self.assertEqual(env.get('PLER_DESKTOP_TRIAL'), expected)
+                    self.assertEqual([name for name in env if name.startswith('PLER_UPDATE_')], [], 'the window needs no update secret')
+                    window.session.cleanup()
+
+    def test_a_failure_the_window_explained_is_not_reported_a_second_time(self):
+        from pler.cli import _serve_once
+        for ready, code, told, expected in ((False, 1, True, None), (False, 1, False, 1), (False, 0, False, 1), (True, 0, False, None), (True, 1, False, 1)):
+            with self.subTest(ready=ready, code=code, told=told):
+                server = Mock(next_data_dir=None); server.dashboard.state = 'ready'
+                server.desktop_ready.is_set.return_value = ready
+                child = Mock(); child.process.poll.return_value = code; child.explained.return_value = told
+                with patch('pler.server.Server', return_value=server), patch('pler.desktop.Window', return_value=child), \
+                     patch('pler.update_worker.startup_ready'), patch('builtins.print'):
+                    self.assertEqual(_serve_once(0, False, 'en', None, True)[0], expected)
+        with tempfile.TemporaryDirectory() as folder:
+            window, _ = self._started(folder)
+            self.assertFalse(window.explained())
+            (window.control/'explained').write_text('1'); self.assertTrue(window.explained())
+            window.session.cleanup()
+
+    def test_a_window_that_cannot_start_is_explained_without_its_folder(self):
+        import contextlib, io
+        from pler.cli import _serve_once
+        for problem in (OSError('The desktop window is missing.'), PermissionError(5, 'denied', 'C:\\private-folder\\PLER-Desktop.exe')):
+            server = Mock(next_data_dir=None); shown = io.StringIO()
+            with patch('pler.server.Server', return_value=server), patch('pler.desktop.Window', side_effect=problem), \
+                 contextlib.redirect_stderr(shown), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(_serve_once(0, False, 'tr', None, True), (1, None))
+            self.assertIn('PLER-Desktop.exe', shown.getvalue()); self.assertNotIn('private-folder', shown.getvalue()); self.assertNotIn('Traceback', shown.getvalue())
+            server.serve_forever.assert_not_called(); server.server_close.assert_called_once()
+
     def test_health_waits_for_actual_desktop_document_before_updater_accepts(self):
         board = Mock()
         with Server(0, dashboard=board, updater=Mock(automatic=False)) as server:

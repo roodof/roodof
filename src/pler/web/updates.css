@@ -4,3 +4,5 @@
 .update-dialog p{line-height:1.65;margin:16px 0}.update-notes{white-space:pre-line;overflow-wrap:anywhere}.update-actions{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
 .update-dialog progress{width:100%;margin:12px 0}.update-dialog .check-label{font-size:13px}.top-actions{flex-wrap:wrap}
 @media(max-width:500px){.update-dialog{padding:20px}.update-actions button{width:100%;white-space:normal}}
+/* Keep last: index.html reads this mark to know that the whole file arrived. */
+:root{--loaded-updates:1}

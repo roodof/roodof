@@ -9,28 +9,21 @@ local running-distribution status query; no Git or agent program runs.
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import secrets
 import re
 import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__
+from . import __version__, assets
 from .dashboard import UnknownProject, UsageDashboard
 from .i18n import LANGUAGES, say
 from .usage.period_usage import event_time
 
-WEB = Path(__file__).with_name('web')
-FILES = {'/app.js': 'text/javascript; charset=utf-8','/ui-state.js':'text/javascript; charset=utf-8','/updates.js':'text/javascript; charset=utf-8',
-         '/updates.css':'text/css; charset=utf-8','/app.css': 'text/css; charset=utf-8',
-         '/workspace.css':'text/css; charset=utf-8','/workspace.js':'text/javascript; charset=utf-8',
-         '/workspace-font.woff2':'font/woff2','/sessions-grid.css':'text/css; charset=utf-8'}
+FILES = {'/' + name: kind for name, kind in assets.TYPES.items()}
 SECURITY = {
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-    'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-                               "img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}
+    'X-Frame-Options': 'DENY', 'Content-Security-Policy': assets.POLICY}
 
 
 def sys_argv():
@@ -41,6 +34,9 @@ def sys_argv():
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     max_workers = 8
+    # The default of 5 waiting connections is fewer than the page opens at once. While a scan keeps Python busy,
+    # Windows refuses the rest, and one refused script leaves the window without an interface.
+    request_queue_size = 64
     idle_timeout = 5.0
     request_timeout = 15.0
     # On Windows SO_REUSEADDR would let a second server share a port that is in use; elsewhere it only
@@ -57,9 +53,11 @@ class Server(ThreadingHTTPServer):
         # At most one large backup body/projection is admitted by this server.
         self._backup_lock = threading.Lock()
         # A running server must not mix old Python code with files edited after startup.
-        self.assets = {route: (WEB / filename).read_bytes() for route, filename in
-                       (('/', 'index.html'), ('/app.js', 'app.js'),('/ui-state.js','ui-state.js'),('/updates.js','updates.js'),('/updates.css','updates.css'), ('/app.css', 'app.css'),('/workspace.css','workspace.css'),
-                        ('/workspace.js','workspace.js'),('/workspace-font.woff2','workspace-font.woff2'),('/sessions-grid.css','sessions-grid.css'))}
+        from .statusline import setup_command
+        self.claude_setup = setup_command()
+        self.assets, self.damaged = {}, None
+        self._assets_lock = threading.Lock()
+        self.load_assets()
         super().__init__(('127.0.0.1', port), Handler)
         self.origin = 'http://127.0.0.1:%d' % self.server_port
         self.token = secrets.token_hex(32)
@@ -77,6 +75,17 @@ class Server(ThreadingHTTPServer):
         if self.updates.automatic and not self.updates.handoff:
             try:self.updates.check()
             except ValueError:pass
+
+    def load_assets(self):
+        """Read the page's files once. Only a server that never had them all may try again, for example after
+        another program released a file; `damaged` then names the file for the repair page."""
+        with self._assets_lock:
+            if self.assets:
+                return
+            try:
+                self.assets, self.damaged = assets.load(), None
+            except assets.Incomplete as problem:
+                self.damaged = problem.name
 
     def get_request(self):
         request, address = super().get_request()
@@ -150,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
         supplied=self.headers.get('X-PLER-Token','')
         return bool(re.fullmatch('[a-f0-9]{64}',supplied)) and secrets.compare_digest(supplied,self.server.token)
 
-    def _send(self, code, payload, content_type='application/json; charset=utf-8', filename=None):
+    def _send(self, code, payload, content_type='application/json; charset=utf-8', filename=None, policy=None):
         if isinstance(payload, dict):
             payload = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf-8')
         elif isinstance(payload, str):
@@ -158,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(payload)))
-        for name, value in SECURITY.items():
+        for name, value in (dict(SECURITY, **{'Content-Security-Policy': policy}) if policy else SECURITY).items():
             self.send_header(name, value)
         if filename:
             self.send_header('Content-Disposition', 'attachment; filename="%s"' % filename)
@@ -186,19 +195,25 @@ class Handler(BaseHTTPRequestHandler):
         request, lang = urlsplit(self.path), self._lang()
         try:
             if request.path == '/':
+                if self.server.damaged:
+                    self.server.load_assets()
+                if self.server.damaged:
+                    page = assets.repair_page(self.server.damaged, lang)
+                    self._send(503, page, 'text/html; charset=utf-8', policy=assets.page_policy(page))
+                    return
                 from .usage.backup import MAX_BUNDLE_BYTES
-                page = (self.server.assets['/'].decode('utf-8').replace('__SESSION_TOKEN__', '')
+                page = (self.server.assets[assets.PAGE].decode('utf-8').replace('__SESSION_TOKEN__', '')
                         .replace('__BACKUP_MAX_BYTES__',str(MAX_BUNDLE_BYTES))
                         .replace('__UPDATER_CAPABLE__','1' if self.server.updates.root else '0'))
-                self._send(200, page, 'text/html; charset=utf-8')
+                self._send(200, page, 'text/html; charset=utf-8', policy=assets.page_policy(page))
             elif request.path=='/help':
                 query=parse_qs(request.query,keep_blank_values=True)
                 if set(query)-{'lang','chapter'} or any(len(v)!=1 for v in query.values()):
                     raise ValueError(say(lang,'error.query'))
                 from .help import render
                 self._send(200,render(lang,query.get('chapter',['guide'])[0]),'text/html; charset=utf-8')
-            elif request.path in FILES:
-                self._send(200, self.server.assets[request.path], FILES[request.path])
+            elif request.path in FILES and not self.server.damaged:
+                self._send(200, self.server.assets[request.path[1:]], FILES[request.path])
             elif request.path=='/api/updates':
                 if not self._token():
                     self._send(401,dict(error=say(lang,'error.read_token'),code='connection_required'));return
@@ -310,10 +325,13 @@ class Handler(BaseHTTPRequestHandler):
                     else: value['project_names_masked']=False
                     self._send(200, value, filename=say(lang, 'export_file'))
                 else:
+                    # For this page only. The export branch above never carries an installation path.
+                    value['claude_setup'] = self.server.claude_setup
                     self._send(200, value)
             elif request.path == '/api/health':
                 ready = getattr(self.server, 'desktop_ready', None)
-                self._send(200 if ready is None or ready.is_set() else 503,
+                # A browser start has no window to wait for, but neither start is healthy without the page's files.
+                self._send(200 if not self.server.damaged and (ready is None or ready.is_set()) else 503,
                            dict(app='pler', version=__version__))
             else:
                 self._send(404, dict(error=say(lang, 'error.not_found')))

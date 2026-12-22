@@ -12,6 +12,7 @@ export function mountSourceFolders({tr, settings, show, reveal}) {
   unreadable:text('Klasör veya kayıtlı kaynak tercihleri okunamadı. Mevcut tercihler korundu. Erişim izinlerini kontrol et.','The folder or saved source preferences could not be read. Existing preferences were kept. Check access permissions.'),
   unsaved:text('Tercihler kaydedilemedi. Roodof veri klasörünün yazılabilir olduğunu kontrol et.','Could not save preferences. Check that the Roodof data folder is writable.'),
   conflict:text('Klasör listesi başka bir pencerede değişti. Güncel liste yüklendi; kontrol edip yeniden dene.','The folder list changed in another window. The latest list was loaded; review it and retry.'),
+  already:text('Bu klasör zaten okunuyor. Kaynak listesi değişmedi.','This folder is already read. The source list did not change.'),
   limit:text('En fazla 12 ek kayıt klasörü kaydedilebilir.','Up to 12 extra log folders can be saved.'),
   demo:text('Örnek görünümde gerçek kayıt klasörleri değiştirilmez.','Real log folders cannot be changed in the demo.'),
   invalid:text('Klasör yolunu ve ajan seçimini kontrol et.','Check the folder path and agent selection.')
@@ -41,7 +42,7 @@ export function mountSourceFolders({tr, settings, show, reveal}) {
   el('p','section-note',text('WSL yolu örneği: \\\\wsl.localhost\\Ubuntu\\home\\kullanici\\.codex\\sessions. Yalnız zaten çalışan dağıtım okunur; diğer ağ paylaşımları okunmaz.','Example WSL path: \\\\wsl.localhost\\Ubuntu\\home\\user\\.codex\\sessions. Only already-running distributions are read; other network shares are refused.')),
   el('p','section-note',text('Kaldırılan klasör artık taranmaz; kaynak dosyaları ve saklanan özel geçmiş silinmez. Klasör seçimi bu bilgisayara özeldir; geçmişi geri yükledikten sonra yeniden ekle. Özel yedek, saklanan geçmişteki kaynak yollarını içerebilir.','Removed folders are no longer scanned; source files and retained private history are kept. Folder selection is specific to this computer; add it again after restoring history. Private backups can contain source paths from retained history.')));section.append(guidance);
  settings.prepend(section);
- function sync(){fields.disabled=busy||loading||!data?.readable||data?.demo||usageState.stopped;add.disabled=!checked||busy||loading;retry.disabled=busy||loading;rows.querySelectorAll('button').forEach(b=>b.disabled=busy||loading||!data?.readable||data?.demo||usageState.stopped);}
+ function sync(){fields.disabled=busy||loading||!data?.readable||data?.demo||usageState.stopped;add.disabled=!checked?.fresh||busy||loading;retry.disabled=busy||loading;rows.querySelectorAll('button').forEach(b=>b.disabled=busy||loading||!data?.readable||data?.demo||usageState.stopped);}
  function invalidate(){checked=null;preview.hidden=true;preview.replaceChildren();add.disabled=true;message.textContent='';hintText();}
  path.addEventListener('input',invalidate);agent.addEventListener('change',invalidate);hintText();
  async function request(body){try{return await post('/api/usage/sources',body);}catch(error){throw {reason:error.code||'connection'};}}
@@ -49,7 +50,11 @@ export function mountSourceFolders({tr, settings, show, reveal}) {
  async function inspect(){
   if(busy||!path.value.trim())return;busy=true;checked=null;sync();preview.hidden=true;
   message.textContent=text('Klasör kontrol ediliyor…','Checking folder…');message.dataset.state='checking';
-  try{const result=await request({action:'check',agent:agent.value,path:path.value.trim()});checked={agent:agent.value,path:path.value.trim()};preview.replaceChildren(...result.roots.map(root=>el('li','',root)));preview.hidden=false;message.textContent=text('Klasör erişilebilir. Aşağıdaki kayıt klasörleri eklenecek; oturumlar ekledikten sonra taranır.','Folder is accessible. The log folders below will be added; sessions are scanned after adding.');message.dataset.state='ready';}
+  try{const result=await request({action:'check',agent:agent.value,path:path.value.trim()});checked={agent:agent.value,path:path.value.trim(),fresh:result.new.length>0};
+   preview.replaceChildren(...result.roots.map(root=>{const known=result.known.includes(root),row=el('li','');row.dataset.known=String(known);row.append(el('strong','',known?text('Zaten okunuyor','Already read'):text('Eklenecek','Will be added')),el('code','',root));return row;}));preview.hidden=false;
+   message.textContent=!result.new.length?text('Klasör erişilebilir ve zaten okunuyor. Eklenecek yeni kayıt klasörü yok.','Folder is accessible and already read. There is no new log folder to add.'):
+    result.known.length?text('Klasör erişilebilir. Yalnız “Eklenecek” olarak işaretlenen klasörler eklenir; oturumlar ekledikten sonra taranır.','Folder is accessible. Only folders marked “Will be added” are added; sessions are scanned after adding.'):
+    text('Klasör erişilebilir. Aşağıdaki kayıt klasörleri eklenecek; oturumlar ekledikten sonra taranır.','Folder is accessible. The log folders below will be added; sessions are scanned after adding.');message.dataset.state='ready';}
   catch(error){fail(error);}finally{busy=false;sync();}
  }
  form.addEventListener('submit',event=>{event.preventDefault();inspect();});
@@ -64,7 +69,7 @@ export function mountSourceFolders({tr, settings, show, reveal}) {
   try{const result=await request({...body,expected:data.revision});data=result;render();invalidate();message.textContent=body.action==='remove'?text('Klasör kaldırıldı. Kaynak dosyaları korundu.','Folder removed. Source files were kept.'):text('Klasör eklendi. Kaynak listesi kaydedildi.','Folder added. Source list saved.');message.dataset.state='ready';if(body.action==='add')path.value='';await loadUsage();}
   catch(error){if(error.reason==='conflict')await load();fail(error);}finally{busy=false;sync();if(control?.isConnected)control.focus();else path.focus();}
  }
- add.addEventListener('click',()=>{if(checked)mutate({action:'add',...checked},add);});
+ add.addEventListener('click',()=>{if(checked?.fresh)mutate({action:'add',agent:checked.agent,path:checked.path},add);});
  function render(){
   autoRows.replaceChildren(...(data?.automatic||[]).map(row=>{const item=el('div','source-auto-row');item.append(el('strong','',names[row.agent]),el('code','',row.path));return item;}));
   rows.replaceChildren();

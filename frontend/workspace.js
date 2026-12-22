@@ -67,13 +67,15 @@ const content=$('usage-content');
 for(const [name,node] of routes) {
   const section=el('div','ws-page');section.dataset.page=name;section.hidden=true;pages[name]=section;content.append(section);
 }
-const navigation=mountNavigation(nav,routes,words,name=>show(name,true));
+let saved;try{saved=sessionStorage.getItem('pler-screen');sessionStorage.removeItem('pler-screen');}catch{}
+const initialRoute=[saved,getView().screen].find(name=>Object.hasOwn(pages,name))||'sessions';
+const navigation=mountNavigation(nav,routes,words,initialRoute,name=>show(name,true));
 const groups={overview:['usage-totals','usage-dated','usage-data-guidance','usage-insights','usage-columns','usage-coverage'],sessions:['usage-session-section'],work:['usage-work-items'],quota:['usage-quota','usage-plans','usage-mix','usage-live'],settings:['usage-archive-controls']};
 for(const [name,ids] of Object.entries(groups)) for(const id of ids) if($(id))pages[name].append($(id));
 const identityStatus=el('p','section-note');identityStatus.id='session-identity-status';identityStatus.hidden=true;identityStatus.setAttribute('role','status');pages.settings.append(identityStatus);
 const chartCard=el('section','ws-chart usage-panel');
 const chartHead=el('div','ws-chart-heading');const chartWords=el('div');chartWords.append(el('h2','',words.chart),el('p','section-note',words.chartNote));
-const chartLink=el('button','secondary',words.allSessions);chartLink.append(icon(ArrowUpRight));chartLink.addEventListener('click',()=>show('sessions',true));chartHead.append(chartWords,chartLink);
+const chartLink=el('button','secondary',words.allSessions);chartLink.append(icon(ArrowUpRight));chartLink.addEventListener('click',()=>openChartSessions());chartHead.append(chartWords,chartLink);
 const chartNode=el('div','ws-chart-canvas');chartNode.setAttribute('role','img');chartNode.setAttribute('aria-label',words.chartLabel);
 const chartEmpty=el('div','ws-chart-empty');chartEmpty.append(icon(ChartNoAxesCombined),el('strong','',words.chartEmpty),el('p','',words.chartEmptyNote));chartCard.append(chartHead,chartNode,chartEmpty);
 pages.overview.insertBefore(chartCard,$('usage-dated'));
@@ -87,10 +89,17 @@ const renderedViews={overview:new WeakSet(),quota:new WeakSet()};
 // Mounted further down, once the work page is rearranged; redraw() may run before that.
 let workView=null,tour=null,firstUse=null,budgetUI=null,diagnosticUI=null,reconnectionUI=null,settingsUI=null,readingLayers=null;
 function revealSetting(target){show('settings',true);settingsUI?.reveal(target);}
+// One definition for every "show these sessions" step from a chart.
+function openChartSessions(patch){
+  const before=ui.get().filters;
+  ui.setFilters(window.PlerUIState.chartSessions(patch));usageState.pageSize=20;
+  if(patch&&Object.keys(patch).some(key=>before[key]!==patch[key]))loadUsage();else renderUsageSessions();
+  show('sessions',true);
+}
 function show(name,focus=false) {
   if(!Object.hasOwn(pages,name))name='sessions';
   if(current===name){if(focus){h1.tabIndex=-1;h1.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}return;}
-  current=name;
+  const first=current===null;current=name;
   if($('notice').dataset.kind==='success')notice('');
   if(name!=='sessions'&&$('usage-session-dialog').open)$('usage-session-dialog').close();
   for(const [id,page] of Object.entries(pages))page.hidden=id!==name;
@@ -102,7 +111,7 @@ function show(name,focus=false) {
   document.body.dataset.screen=name;
   syncSettingsSurface();
   saveView({screen:name});
-  enterPage(pages[name]);
+  if(!first)enterPage(pages[name]);
   if(focus){h1.tabIndex=-1;h1.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}
   if(name==='overview')requestAnimationFrame(()=>{chart?.resize();timeCard?.resize();});
   if(name==='quota')requestAnimationFrame(()=>quotaView?.resize());
@@ -113,7 +122,7 @@ function syncSettingsSurface(){
   const data=ui.get().data;
   const hidden=current!=='settings'&&!data?.has_snapshot;
   if(content.hidden!==hidden)content.hidden=hidden;
-  const emptyHidden=current==='settings'||current==='compare'||!data?.has_snapshot||Boolean(data?.totals?.sessions);
+  const emptyHidden=current==='settings'||current==='compare'||current==='quota'||!data?.has_snapshot||Boolean(data?.totals?.sessions);
   if($('usage-empty').hidden!==emptyHidden)$('usage-empty').hidden=emptyHidden;
 }
 function redraw() {
@@ -126,7 +135,7 @@ function redraw() {
   firstUse?.update(data);
   diagnosticUI?.update(data);
   coverage.hidden=$('usage-data-guidance').hidden;
-  const warningCount=$('usage-data-guidance-items').children.length;coverageSummary.textContent=(tr?'Veri kapsamı ve uyarılar':'Data coverage & warnings')+(warningCount?' · '+warningCount:'');
+  const {notices,issues}=reviewItems(data),warningCount=notices.length+issues.length;coverageSummary.textContent=(tr?'Veri kapsamı ve uyarılar':'Data coverage & warnings')+(warningCount?' · '+warningCount:'');
   if(data?.sources?.unreadable)coverage.open=true;
   readingLayers?.update(data);
   if(current==='work'&&workView&&workDirty){workView.update();workDirty=false;}
@@ -139,7 +148,7 @@ function redraw() {
   const palette=getComputedStyle(document.body);const token=name=>palette.getPropertyValue('--ui-'+name).trim();
   const rows=(data.projects||[]).slice(0,6);chartEmpty.hidden=rows.length>0;chartNode.hidden=!rows.length;
   if(!rows.length)return;
-  if(!chart){chart=init(chartNode,null,{renderer:'canvas'});chart.on('click',event=>{const row=lastData?.[event.dataIndex];if(!row)return;$('usage-project').value=row.id;$('usage-project').dispatchEvent(new Event('change',{bubbles:true}));show('sessions',true);});}
+  if(!chart){chart=init(chartNode,null,{renderer:'canvas'});chart.on('click',event=>{const row=lastData?.[event.dataIndex];if(!row)return;openChartSessions({project:row.id});});}
   lastData=rows;
   chart.setOption({animation:!matchMedia('(prefers-reduced-motion: reduce)').matches,aria:{enabled:true},animationDuration:620,animationDurationUpdate:420,animationEasing:'cubicOut',animationEasingUpdate:'cubicOut',grid:{left:4,right:56,top:18,bottom:12,containLabel:true},tooltip:{trigger:'axis',renderMode:'richText',axisPointer:{type:'shadow',shadowStyle:{color:token('highlight')}},backgroundColor:token('raised'),borderColor:token('border-strong'),textStyle:{color:token('text'),fontSize:12},valueFormatter:value=>Number(value).toLocaleString(tr?'tr-TR':'en-US')+' tokens'},xAxis:{type:'value',splitNumber:3,axisLabel:{hideOverlap:true,color:token('muted'),formatter:n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'k':n},splitLine:{lineStyle:{color:token('border')}},axisLine:{show:false}},yAxis:{type:'category',inverse:true,data:rows.map(p=>p.name),axisLine:{show:false},axisTick:{show:false},axisLabel:{color:token('secondary'),width:Math.min(150,Math.max(64,chartNode.clientWidth*.3)),overflow:'truncate',fontSize:12}},series:[{id:'project-usage',type:'bar',barMaxWidth:18,animationDelay:at=>at*60,label:{show:true,position:'right',color:token('secondary'),fontSize:12,fontFamily:'Segoe UI',formatter:item=>item.value>=1e6?(item.value/1e6).toLocaleString(tr?'tr-TR':'en-US',{maximumFractionDigits:1})+'M':item.value>=1e3?Math.round(item.value/1e3).toLocaleString(tr?'tr-TR':'en-US')+'k':String(item.value)},data:rows.map((p,i)=>({name:p.id,value:p.total_tokens,itemStyle:{color:i===0?token('accent'):token('muted'),borderRadius:[0,4,4,0]}})),emphasis:{itemStyle:{color:token('text')}}}]});
 }
@@ -149,7 +158,7 @@ function commands(){choices.replaceChildren();for(const [name,node] of routes){i
 search.addEventListener('input',commands);search.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();choices.querySelector('button')?.focus();}if(event.key==='Enter'){event.preventDefault();choices.querySelector('button')?.click();}});
 find.addEventListener('click',()=>{search.value='';commands();palette.showModal();search.focus();});
 document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();if(!palette.open)find.click();else palette.close();}});
-let saved;try{saved=sessionStorage.getItem('pler-screen');sessionStorage.removeItem('pler-screen');}catch{}show(routes.some(([id])=>id===saved)?saved:getView().screen);redraw();
+show(initialRoute);redraw();
 
 // A working session browser, not another dashboard landing page.
 document.body.classList.add('session-workbench');
@@ -164,6 +173,14 @@ function segmented(id,values){
 }
 bar.append(segmented('usage-agent',[['all',tr?'Tümü':'All agents'],['claude-code','Claude'],['codex','Codex']]),segmented('usage-period',[['7',tr?'7 gün':'7 days'],['30',tr?'30 gün':'30 days'],['90',tr?'90 gün':'90 days'],['0',tr?'Tümü':'All time']]));
 document.querySelector('.usage-filters').prepend(bar);
+// In a narrow window the filters fold behind one line that states them, so the first record stays in view.
+const filterBox=document.querySelector('.usage-filters');filterBox.id=filterBox.id||'usage-filter-box';
+const filterToggle=el('button','secondary wb-filter-toggle');filterToggle.type='button';filterToggle.setAttribute('aria-controls',filterBox.id);
+const filterText=el('span');filterToggle.append(icon(ListFilter),filterText);filterBox.before(filterToggle);
+function setFiltersOpen(on){document.body.classList.toggle('filters-open',on);filterToggle.setAttribute('aria-expanded',String(on));}
+filterToggle.addEventListener('click',()=>setFiltersOpen(!document.body.classList.contains('filters-open')));setFiltersOpen(false);
+function syncFilterText(){filterText.textContent=[...filterBox.querySelectorAll('select')].map(select=>select.selectedOptions[0]?.textContent).filter(Boolean).join(' · ');}
+ui.subscribe(['filters','data'],syncFilterText);syncFilterText();
 const sessionTools=el('div','wb-list-tools');const listLabel=el('span','wb-list-label',tr?'OTURUMLAR':'SESSIONS');const listHint=el('span','wb-list-hint',tr?'Satırı aç · ↑ ↓ ile gezin':'Open a row · navigate with ↑ ↓');sessionTools.append(listLabel,$('usage-session-count'),listHint);$('usage-session-section').prepend(sessionTools);
 const list=$('usage-sessions'), inspector=$('usage-session-dialog');
 const inspectorTools=el('div','wb-inspector-tools');const prev=el('button','quiet','↑');const next=el('button','quiet','↓');prev.setAttribute('aria-label',tr?'Önceki oturum':'Previous session');next.setAttribute('aria-label',tr?'Sonraki oturum':'Next session');const position=el('span');inspectorTools.append(position,prev,next);inspector.insertBefore(inspectorTools,$('usage-session-detail'));
@@ -222,7 +239,7 @@ ui.subscribe(['filters','data'],updateReportScope);updateReportScope();
 const linkBanner=el('div','wb-link-banner');linkBanner.hidden=true;
 const linkTitle=el('strong');const finishLink=el('button','secondary',tr?'İşe dön':'Back to work');
 finishLink.addEventListener('click',()=>{linkingWork=null;linkBanner.hidden=true;show('work',true);});linkBanner.append(linkTitle,finishLink);pages.sessions.prepend(linkBanner);
-const addSessions=el('button','primary wb-add-sessions',tr?'Oturum ekle →':'Add sessions →');addSessions.type='button';
+const addSessions=el('button','primary wb-add-sessions','');addSessions.type='button';
 addSessions.addEventListener('click',()=>{const work=selectedWork();if(!work)return;linkingWork=work.id;linkTitle.textContent=(tr?'Oturum eklenecek iş: ':'Adding sessions to: ')+work.title;linkBanner.hidden=false;show('sessions',true);$('usage-session-search').focus();});
 $('usage-work-no-members').after(addSessions);
 const workMembers=el('section','wb-work-sessions');workMembers.append(el('h3','',tr?'Bağlı oturumlar':'Linked sessions'),$('usage-work-counts'),$('usage-work-usage'),$('usage-work-quality'),$('usage-work-members'),$('usage-work-more'),$('usage-work-no-members'),addSessions);
@@ -269,8 +286,16 @@ mountHistoryRecovery({tr,settings:pages.settings,show,reveal:revealSetting});
 settingsUI=mountSettings({tr,page:pages.settings,show});
 mountSearchRecovery({tr});
 readingLayers=mountReadingLayers({tr,pages,show});
+ui.subscribe(['quota'],state=>readingLayers.update(state.data));
 ui.subscribe(['screen'],state=>{if(state.screen!==current)show(state.screen);});
 ui.subscribe(['data','loading','readError','filters','restoring','screen','work'],(_state,topic)=>{if(topic==='work')workDirty=true;redraw();syncLoading();});
 redraw();
 // Drawn menus replace the browser's own list for the main dropdowns; the selects stay the source of truth.
 mountSelectMenus();
+// Back from help in this same window: reopen the settings group and the control the user left from.
+const returned=usageState.viewRestore;delete usageState.viewRestore;
+if(returned?.tab)settingsUI.select(returned.tab);
+// Language, route, menu and heading now agree. Slow log reading keeps its own loading view inside the page.
+window.plerBoot.ready();
+const leftFrom=returned?.focus&&document.getElementById(returned.focus);
+if(leftFrom){if(current==='settings'&&leftFrom.closest('[data-settings-group]'))settingsUI.reveal(leftFrom);leftFrom.focus({preventScroll:true});}

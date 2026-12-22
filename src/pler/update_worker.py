@@ -17,15 +17,15 @@ from .updates import (COMPATIBILITY,ORIGIN,UpdateError,decoded,local,read_small,
 def probe(stage,expected):
     """Executed with the candidate runtime, before either installation is moved."""
     import ssl
-    from . import server,update_crypto
+    from . import assets,update_crypto
     from .usage import backup,work_items
     from .reporting import SCHEMA_VERSION
     if expected!=__version__ or COMPATIBILITY!=dict(updater=2,schema=SCHEMA_VERSION,work=work_items.FORMAT,backup=backup.FORMAT):
         raise UpdateError('preflight')
     ssl.create_default_context();update_crypto.api()
     backup.inspect(read_small(Path(stage)/'data-backup.zip',backup.MAX_BUNDLE_BYTES))
-    for name in ('index.html','app.js','app.css'):
-        if not (server.WEB/name).is_file():raise UpdateError('preflight')
+    try:assets.load()
+    except assets.Incomplete:raise UpdateError('preflight')
     from .desktop import executable_path
     if not executable_path().is_file():raise UpdateError('preflight')
 

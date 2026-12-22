@@ -1,10 +1,16 @@
+# Roodof 0.9.35 — Windows erken beta, 22 Aralık 2026
+
+Uygulama betikleri derlemede kaydedilen SHA-256 değerleriyle hem paket denetiminde hem tarayıcıda doğrulanır. Taşınabilir uygulama, yerel güncelleme durumunu okuyup düğmeyi etkinleştirmeden hazır sayılmaz. Bu kontrol internet bağlantısı gerektirmez.
+
+Ön yüz veya betik değişikliğinde `frontend` dizininde `npm run build` çalıştırın. Üretilen dosyaları ve `src/pler/web/index.html` içindeki bütünlük değerlerini birlikte paketleyin. Kurulu 0.9.34 üzerinden 0.9.35 yükseltmesi yerel olarak doğrulandı. Herkese açık kanalda 0.9.33’ten doğrudan 0.9.35’e geçilir. Ayarlar → Genel → Güncellemeler bölümünden kontrol edebilirsiniz. Güncelleme bilgisi imzalıdır. Windows kurucusunda yayıncı imzası yoktur.
+
 # Roodof 0.9.34 — Windows yerel test sürümü
 
 İkinci açılış aynı Windows oturumundaki aynı kurulumun penceresini öne getirir. Yeni sunucu veya tarama başlatmaz. Yeniden başlatma sırasında ikinci açılış isteği sürüm geçişini engellemez.
 
 Güncelleme yarıda kalırsa hata nedeni, önceki sürümde kalındığı bilgisi ve yeniden deneme adımı görünür. Otomatik kontrol bu mesajı silmez. Güncelleme yardımcısı kurulu sürümden çalıştığı için bu davranış 0.9.34 kurulduktan sonraki güncellemelerde geçerlidir.
 
-0.9.33 canlıda kalır. Bu yerel aday güncelleme kanalına yüklenmedi.
+Bu deneme sırasında canlı sürüm 0.9.33’tü. Bu yerel aday güncelleme kanalına yüklenmedi.
 
 ---
 

@@ -140,6 +140,37 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(set(json.loads((self.temp / 'new' / 'settings.json').read_text('utf-8'))), {'statusLine'})
 
 
+class SetupCommandTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name) / "O'Neil's folder"
+        self.root.mkdir()
+
+    @unittest.skipUnless(os.name == 'nt', 'PowerShell quoting')
+    def test_the_portable_command_runs_from_a_path_with_spaces_and_quotes(self):
+        # A stand-in launcher only repeats its arguments; the real setup is never started here.
+        launcher = self.root / 'Roodof.cmd'
+        launcher.write_text('@echo ran %*\r\n', 'ascii')
+        with mock.patch('pler.updates.portable_root', return_value=self.root):
+            setup = statusline.setup_command()
+        self.assertEqual(setup['shell'], 'PowerShell')
+        self.assertTrue(setup['command'].endswith("Roodof.cmd' statusline --install"))
+        done = subprocess.run(['powershell', '-NoProfile', '-Command', setup['command']], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.stdout.strip(), 'ran statusline --install')
+
+    def test_a_source_installation_offers_only_a_launcher_that_exists(self):
+        name = 'roodof.exe' if os.name == 'nt' else 'roodof'
+        with mock.patch('pler.updates.portable_root', return_value=None), \
+                mock.patch('sysconfig.get_path', return_value=str(self.root)):
+            self.assertIsNone(statusline.setup_command())
+            (self.root / name).write_text('', 'ascii')
+            self.assertIn(name, statusline.setup_command()['command'])
+        with mock.patch('pler.updates.portable_root', return_value=self.root), \
+                mock.patch('sysconfig.get_path', return_value=str(self.root)):
+            self.assertIsNone(statusline.setup_command())  # a package without its launcher is not guessed
+
+
 class PageTests(unittest.TestCase):
     def test_the_page_gets_claude_rows_only_from_status_line_samples(self):
         reset = NOW + timedelta(hours=2)

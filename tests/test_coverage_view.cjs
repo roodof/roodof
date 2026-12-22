@@ -37,7 +37,7 @@ test('old-reader history offers preservation instead of a destructive repair con
   assert.equal(rows.flatMap(row=>row.children).some(node=>['button','input'].includes(node.tag)),false);
   assert.equal(p.elements['usage-quality-show'].hidden,false);
   assert.match(p.elements['usage-quality-show'].textContent,/2/);
-  assert.equal(p.elements['usage-quality'].textContent,'old interpretation');
+  assert.deepEqual(p.elements['usage-quality'].children.map(row=>row.textContent),['old interpretation']);
 });
 test('both languages render translated effects and steps, with matching offline help links',()=>{
   for(const lang of ['en','tr']){
@@ -55,7 +55,7 @@ test('a successful later read removes obsolete guidance and quality details',()=
   p.context.renderCoverageGuidance(base);
   assert.equal(p.elements['usage-data-guidance'].hidden,true);
   assert.equal(p.elements['usage-data-guidance-items'].children.length,0);
-  assert.equal(p.elements['usage-quality'].textContent,'');
+  assert.equal(p.elements['usage-quality'].children.length,0);
   assert.equal(p.elements['usage-quality-show'].hidden,true);
 });
 test('future unknown notice codes do not inject server-supplied descriptions or HTML',()=>{

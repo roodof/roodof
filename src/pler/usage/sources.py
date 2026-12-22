@@ -155,6 +155,13 @@ def defaults():
         dict(agent='codex', path=str(codex/name)) for name in ('sessions', 'archived_sessions')]
 
 
+def effective(agent, access=None):
+    """Folders the next scan reads for this agent: the reader's own automatic roots, then the saved extra ones."""
+    from . import claude_code, codex
+    reader = claude_code if agent == 'claude-code' else codex
+    return [*reader.roots(None, access), *(row['path'] for row in Store().read() if row['agent'] == agent)]
+
+
 def check(agent, value):
     """Check directories only. No transcript content, recursive scan or distro startup."""
     if agent not in AGENTS:
@@ -182,7 +189,11 @@ def check(agent, value):
         for root in roots:
             with os.scandir(root) as stream:
                 next(stream, None)
-        return dict(ok=True, roots=roots, kind='wsl' if network(safe) else 'local')
+        # The same rule serves the preview and the actual change. A folder inside one that is already read adds nothing.
+        read = effective(agent, access)
+        known = [root for root in roots if any(discovery.contains(place, root) for place in read)]
+        return dict(ok=True, roots=roots, known=known, new=[root for root in roots if root not in known],
+                    kind='wsl' if network(safe) else 'local')
     except FileNotFoundError as error:
         raise SourceError('missing') from error
     except (OSError, ValueError) as error:

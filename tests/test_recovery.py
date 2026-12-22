@@ -1,5 +1,7 @@
 """Invented backups only: no current history replacement or source reads."""
+from contextlib import nullcontext
 from http.client import HTTPConnection
+import inspect
 import json
 import os
 from pathlib import Path
@@ -127,17 +129,29 @@ class RecoveryTests(unittest.TestCase):
     def test_normal_desktop_remembers_but_explicit_folder_bypasses_choice(self):
         desktop_profiles.save(self.current,self.source,self.current)
         observed=[]
-        def once(*args):
-            observed.append((os.environ.get('PLER_CACHE_DIR'),args[-1]));return None,None
+        # Bound to the real signature: a parameter added or moved in _serve_once cannot be mistaken for another one.
+        signature=inspect.signature(cli._serve_once)
+        def once(*args,**kwargs):
+            call=signature.bind(*args,**kwargs).arguments
+            observed.append((os.environ.get('PLER_CACHE_DIR'),call['profile'],call['instance'],call['desktop']));return None,None
+        instance=Mock(spec=['publish','clear'])
         with patch.dict(os.environ,{},clear=False):
             os.environ.pop('PLER_CACHE_DIR',None)
-            with patch('pler.paths.cache_folder',return_value=self.current),patch('pler.cli._serve_once',side_effect=once):
+            with patch('pler.paths.cache_folder',return_value=self.current),patch('pler.cli._serve_once',side_effect=once), \
+                 patch('pler.desktop_instance.claim',return_value=nullcontext(instance)):
                 self.assertIsNone(cli.serve(desktop=True))
             self.assertNotIn('PLER_CACHE_DIR',os.environ)
-        self.assertEqual(observed[-1][0],str(self.source))
-        with patch.dict(os.environ,PLER_CACHE_DIR=str(self.current)),patch('pler.cli._serve_once',side_effect=once):
-            cli.serve(desktop=True)
-        self.assertEqual(observed[-1][0],str(self.current));self.assertIsNone(observed[-1][1][0])
+        folder,profile,owner,desktop=observed.pop()
+        self.assertEqual(folder,str(self.source),'the remembered folder is used')
+        self.assertEqual(profile,(self.current,self.current,None))
+        self.assertIs(owner,instance);self.assertIs(desktop,True);instance.clear.assert_called_once_with()
+        with patch.dict(os.environ,PLER_CACHE_DIR=str(self.current)):
+            with patch('pler.cli._serve_once',side_effect=once),patch('pler.desktop_instance.claim',return_value=nullcontext(None)):
+                self.assertIsNone(cli.serve(desktop=True))
+            self.assertEqual(os.environ['PLER_CACHE_DIR'],str(self.current),'the environment is as it was')
+        folder,profile,owner,_=observed.pop()
+        self.assertEqual(folder,str(self.current),'an explicit folder wins over the remembered one')
+        self.assertEqual(profile,(None,None,None));self.assertIsNone(owner);self.assertEqual(observed,[])
 
     def test_http_auth_admission_no_snapshot_restore_and_browser_open_refusal(self):
         with patch.dict(os.environ,PLER_CACHE_DIR=str(self.current)):

@@ -24,6 +24,8 @@ MAX_COHORTS=64
 MAX_EVENTS=100000
 MIN_SESSIONS=3
 MAX_NUMBER=(1<<53)-1
+MAX_LISTED=100
+SKIPPED=('incomplete_usage','unknown_scope','boundary_response','measurement_limit','outside_period')
 CODE=re.compile('[a-f0-9]{24}')
 TRIGGERS=('quota','concentration','session_pattern','other')
 CONTEXTS=('unknown','similar','different')
@@ -121,15 +123,19 @@ def validate(records):
     return clean
 
 
-def measure(sessions,members,since,until,observed_at,sources=None,*,breakdown=None):
+def measure(sessions,members,since,until,observed_at,sources=None,*,breakdown=None,reasons=None):
     """Each session contributes only dated responses wholly inside [since, until).
 
     Median is computed over per-session response averages, within exact
     agent/project/model cohorts. No whole active-session total becomes a week.
+    `reasons`, when given, receives {session code: why it is not counted}; it never
+    changes the measurement or the frozen snapshot.
     """
     sources=sources or {};limits=set();found={};cohorts={};ledger=[];included=[]
     rates={}
     selected=set(members)
+    def skip(identity,reason):
+        if reasons is not None: reasons[identity]=reason
     for s in sessions:
         identity=session_code(s)
         if identity not in selected: continue
@@ -148,18 +154,18 @@ def measure(sessions,members,since,until,observed_at,sources=None,*,breakdown=No
         # A reliable out-of-period session needs no period allocation.
         if not relevant and not any((event_time(e.get('at')) is not None and since<=event_time(e.get('at'))<until)
                                     for e in events or () if isinstance(e,dict)):
-            continue
+            skip(identity,'outside_period');continue
         if (_reason(s) is not None or not s.calls_complete or not s.models_complete or not s.counts_complete
                 or not isinstance(events,list)):
-            excluded+=1;limits.add('incomplete_usage');continue
+            excluded+=1;limits.add('incomplete_usage');skip(identity,'incomplete_usage');continue
         models=set(s.models)|set(s.model_tokens)
         if (s.agent not in ('codex','claude-code') or not isinstance(s.project,str) or not s.project.strip()
                 or s.project=='unknown' or len(models)!=1):
-            excluded+=1;limits.add('unknown_scope');continue
+            excluded+=1;limits.add('unknown_scope');skip(identity,'unknown_scope');continue
         model=next(iter(models))
         if (not isinstance(model,str) or not model.strip() or model in ('unknown','<synthetic>') or len(model)>256
                 or any(unicodedata.category(c) in ('Cc','Cs') for c in model)):
-            excluded+=1;limits.add('unknown_scope');continue
+            excluded+=1;limits.add('unknown_scope');skip(identity,'unknown_scope');continue
         allocated=empty_tokens();chosen=[];bad=False;crosses=False
         for event in events:
             events_seen+=1
@@ -175,16 +181,17 @@ def measure(sessions,members,since,until,observed_at,sources=None,*,breakdown=No
             if first<since<=at or first<until<=at: crosses=True
             elif since<=first<=at<until: chosen.append((first.isoformat(),at.isoformat(),dict(tokens)))
         if bad or len(events)!=s.calls or allocated!=s.tokens:
-            excluded+=1;limits.add('incomplete_usage');continue
+            excluded+=1;limits.add('incomplete_usage');skip(identity,'incomplete_usage');continue
         if crosses:
-            boundary+=1;limits.add('boundary_response');continue
-        if not chosen: continue
+            boundary+=1;limits.add('boundary_response');skip(identity,'boundary_response');continue
+        # The session spans the window but has no response inside it.
+        if not chosen: skip(identity,'outside_period');continue
         key=(s.agent,hashlib.sha256(('project:'+s.project).encode()).hexdigest()[:24],model)
         if key not in cohorts and len(cohorts)>=MAX_COHORTS:
-            limits.add('measurement_limit');continue
+            limits.add('measurement_limit');skip(identity,'measurement_limit');continue
         n=sum(total(t) for _,_,t in chosen)
         if n+sum(v['tokens'] for v in cohorts.values())>MAX_NUMBER or len(included)>=2000:
-            limits.add('measurement_limit');excluded+=1;continue
+            limits.add('measurement_limit');excluded+=1;skip(identity,'measurement_limit');continue
         value=cohorts.setdefault(key,dict(tokens=0,responses=0,rates=[]))
         value['tokens']+=n;value['responses']+=len(chosen);value['rates'].append(n/len(chosen))
         if breakdown is not None:
@@ -249,9 +256,9 @@ def compare_at(sessions,members,anchor,observed,sources,*,similar=False,saved=No
     end=anchor+WINDOW
     if end>observed:
         return dict(ok=False,reason='early')
-    left,right={},{}
-    before=measure(sessions,members,anchor-WINDOW,anchor,observed,sources,breakdown=left)
-    after=measure(sessions,members,anchor,end,observed,sources,breakdown=right)
+    left,right,skipped={},{},({},{})
+    before=measure(sessions,members,anchor-WINDOW,anchor,observed,sources,breakdown=left,reasons=skipped[0])
+    after=measure(sessions,members,anchor,end,observed,sources,breakdown=right,reasons=skipped[1])
     if saved is not None:
         # A previous review stays frozen even after the underlying logs rotate.
         # Only attach details if both original windows are reproducible.
@@ -269,4 +276,12 @@ def compare_at(sessions,members,anchor,observed,sources,*,similar=False,saved=No
     def counts(value):
         return {key:value[key] for key in ('since','until','sessions','responses','tokens',
                                             'excluded_sessions','boundary_sessions','missing_sessions')}
-    return dict(ok=True,before=counts(before),after=counts(after),comparison=result)
+    def coverage(value,why):
+        """Every linked session once: counted, left out for one fixed reason, or absent from this reading."""
+        ordered=sorted(why,key=lambda identity:(SKIPPED.index(why[identity]),identity))
+        return dict(linked=len(set(members)),counted=value['sessions'],missing=value['missing_sessions'],
+                    reasons={reason:n for reason in SKIPPED if (n:=sum(r==reason for r in why.values()))},
+                    listed=[dict(id=identity,reason=why[identity]) for identity in ordered[:MAX_LISTED]],
+                    omitted=max(0,len(ordered)-MAX_LISTED))
+    return dict(ok=True,before=counts(before),after=counts(after),comparison=result,
+                coverage=dict(before=coverage(before,skipped[0]),after=coverage(after,skipped[1])))

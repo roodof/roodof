@@ -964,6 +964,13 @@ html[dir='rtl'],
 .budget-watch-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(140px,2fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--ui-border)}
 .budget-watch-row .budget-readout{margin:0}.budget-watch-row .budget-amount{font-size:var(--ui-label-size)}
 .budget-watch-open{text-align:left;overflow-wrap:anywhere;min-width:0}
+.budget-watch-open .budget-name,.budget-origin,.budget-banner-item strong,.budget-banner-item span{display:block}
+.budget-origin{color:var(--ui-muted);font-weight:400;font-variant-numeric:tabular-nums}
+.budget-unsaved{color:var(--ui-warning)!important}
+.cmp-chosen{display:block;min-height:1.5em;margin-top:4px;color:var(--ui-secondary);font-size:var(--ui-label-size);font-variant-numeric:tabular-nums}
+.comparison-coverage{margin-top:16px}.comparison-coverage section{margin-top:12px}.comparison-coverage .coverage-reason{margin:8px 0 2px;color:var(--ui-secondary)}
+.coverage-sessions{margin:0;padding-left:18px}.coverage-sessions .text-button{text-align:left;overflow-wrap:anywhere}
+.source-preview li strong{margin-right:8px;color:var(--ui-success);font-weight:600}.source-preview li[data-known=true] strong{color:var(--ui-muted)}
 .budget-banner{margin:8px 0;display:grid;gap:5px;max-height:150px;overflow:auto}
 .workspace-redesign .budget-banner-item{text-align:left;min-height:36px;padding:7px 10px;background:var(--ui-surface);color:var(--ui-secondary);border:1px solid var(--ui-border);border-left:2px solid var(--ui-warning);font-size:var(--ui-label-size);overflow-wrap:anywhere}
 body[data-setup-open=true] .budget-banner{display:none}
@@ -1393,6 +1400,35 @@ body.workspace-redesign.help-page{padding-left:0}
 .workspace-redesign.help-page dd{margin:0;color:var(--ui-secondary)}
 .workspace-redesign.help-page code{font:var(--ui-label-size)/var(--ui-copy-line) var(--mono);white-space:normal;overflow-wrap:anywhere}
 @media(max-width:600px){.workspace-redesign.help-page main{padding:12px}.workspace-redesign.help-page .topbar{padding:12px}.workspace-redesign.help-page .topbar>.brand{flex-wrap:wrap}.workspace-redesign.help-page .usage-panel{padding:12px}}
+/* Scope, waiting and missing readings on the quota page. */
+.workspace-redesign .ws-scope{margin:0 0 10px;color:var(--ui-secondary)}
+.ws-quota-details .ws-scope{margin:16px 0 8px}
+.ws-gauge-card.is-absent{display:grid;align-content:start;justify-items:start;gap:12px}
+.ws-gauge-card.is-absent .ws-gauge-head{width:100%}
+.ws-time-range{margin:4px 0 0;color:var(--ui-muted);font-size:var(--ui-label-size);line-height:1.5;font-variant-numeric:tabular-nums}
+.workspace-redesign .ws-time-coverage{margin:8px 0 12px;color:var(--ui-secondary)}
+/* Review counts carry their unit. */
+.review-summary{margin:0 0 14px;color:var(--ui-secondary);font-size:var(--ui-body-size)}
+#usage-quality{margin:8px 0 0;padding-left:18px}
+.workspace-redesign .usage-insight.unmeasured{border-style:dashed;background:transparent}
+/* My work: the selected work first, its administration last. */
+.ws-work-current{margin:18px 0 10px;font-size:18px;overflow-wrap:anywhere}
+.ws-work-manage{margin-top:18px}.ws-work-manage>summary{cursor:pointer;color:var(--ui-secondary)}
+.workspace-redesign .ws-link-why{margin:8px 0 4px}
+/* Narrow window: one line of filters, every settings tab in view. */
+.workspace-redesign button.wb-filter-toggle.secondary{display:none}
+@media(max-width:760px){
+  .workspace-redesign button.wb-filter-toggle.secondary{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:34px;margin:0 0 8px;padding:0 10px;text-align:left}
+  .workspace-redesign:is([data-screen=quota],[data-screen=settings],[data-screen=compare]) button.wb-filter-toggle.secondary{display:none}
+  .wb-filter-toggle span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .workspace-redesign:not(.filters-open) .usage-filters,.workspace-redesign:not(.filters-open) .workspace-head .usage-intro,.workspace-redesign:not(.filters-open)[data-screen=sessions] .quality-filter{display:none}
+  .workspace-redesign .settings-tabs.wb-segmented{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;overflow:visible;white-space:normal}
+  .workspace-redesign .settings-tabs.wb-segmented button{width:100%;min-width:0;line-height:1.25}
+}
+@media(max-width:760px) and (max-height:620px){
+  .workspace-redesign:not(.filters-open)[data-screen=sessions] .session-controls>div:not(:first-child),.workspace-redesign:not(.filters-open)[data-screen=sessions] .grid-options{display:none}
+}
+.workspace-redesign .budget-form .budget-unsaved:not([hidden]){grid-column:1/-1;max-width:none}
 
 /* Finish layer, appended last by build.mjs. It changes how existing parts look, never what they say:
    system variable fonts, proportional tabular figures, one accent, and styled native controls. */
@@ -1582,3 +1618,5 @@ body.workspace-redesign .review-chapter .data-guidance>.quality-jump:not([hidden
 body.workspace-redesign .review-chapter .usage-insight-list{align-items:stretch}
 body.workspace-redesign .review-chapter .coverage-notices .coverage-next{max-width:none;color:var(--ui-secondary)}
 body.workspace-redesign .review-chapter .coverage-notices .coverage-next strong{color:var(--ui-text)}
+
+:root{--loaded-workspace:1}

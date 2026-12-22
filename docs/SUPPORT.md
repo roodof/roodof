@@ -7,6 +7,7 @@ The installed application includes versioned English/Turkish Help and its accoun
 ## First checks
 
 - Confirm the running version with `pler --version`. Stop and restart after an update; use the new complete startup address in a manually opened tab.
+- If the start screen or a message names a damaged or missing part (for example `workspace.js`), try again once: another program may hold the file. If it repeats, close Roodof and run the installer again, or extract the complete package into a new folder. Records and settings live elsewhere and stay as they are.
 - Check the last read time and found/unreadable source counts. `Read logs again` rereads retained files; it does not contact the provider to update an account meter.
 - Check period/agent/project filters. The period selects sessions by their last activity, then includes their full retained totals. Search narrows only the session list.
 - If no records appear, confirm the agent has written supported local logs and the configured log root is local. A link or junction to the log folder itself is followed when it leads to a local folder; links inside it and network locations are intentionally skipped. The app should retain readable data and report affected files when reading is incomplete.

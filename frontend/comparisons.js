@@ -86,7 +86,9 @@ export function mountComparisons({tr,page,ui,show,workView}){
   // across a daylight-saving boundary, rather than subtracting calendar days.
   const timeline=el('div','cmp-timeline');
   const when=$('usage-compare-at'),week=7*24*60*60*1000;
-  const fmt=new Intl.DateTimeFormat(tr?'tr-TR':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+  // The native field follows the system's own day/month order. Repeat the chosen moment in words.
+  const chosen=el('output','cmp-chosen');chosen.htmlFor=when.id;when.after(chosen);
+  const zone=new Intl.DateTimeFormat('en-GB',{timeZoneName:'shortOffset'});
   const sections=['compare_before','compare_after'].map(key=>{
     const section=el('div'),range=el('span');
     section.append(el('strong','',t(key)),range);timeline.append(section);
@@ -97,8 +99,9 @@ export function mountComparisons({tr,page,ui,show,workView}){
   function dates(){
     const at=new Date(when.value).getTime();
     const valid=Number.isFinite(at);
-    sections[0].textContent=valid?fmt.format(at-week)+' – '+fmt.format(at):label('Previous 7 days','Önceki 7 gün');
-    sections[1].textContent=valid?fmt.format(at)+' – '+fmt.format(at+week):label('Next 7 days','Sonraki 7 gün');
+    chosen.textContent=valid?followDate(at)+' · '+label('local time','yerel saat')+' ('+zone.formatToParts(at).find(part=>part.type==='timeZoneName').value.replace('GMT','UTC')+')':'';
+    sections[0].textContent=valid?followDate(at-week)+' – '+followDate(at):label('Previous 7 days','Önceki 7 gün');
+    sections[1].textContent=valid?followDate(at)+' – '+followDate(at+week):label('Next 7 days','Sonraki 7 gün');
   }
   when.addEventListener('input',dates);
   $('usage-compare-form').querySelector('.check-label').before(timeline);
@@ -127,6 +130,7 @@ export function mountComparisons({tr,page,ui,show,workView}){
     select.value=item?.id||'';
     const needsTitle=readable&&(!item||creating);
     if(needsTitle&&create.parentNode!==scope)scope.append(create);
+    create.hidden=!needsTitle;
     if(!needsTitle&&create.parentNode!==createHome)createHome.prepend(create);
     createTitle.placeholder=needsTitle?label('For example, reviewing pull requests','Örneğin, kod değişikliklerini inceleme'):defaultPlaceholder;
     createTitle.disabled=locked;

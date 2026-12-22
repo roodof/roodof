@@ -29,5 +29,8 @@
  // Same-turn filter changes share one read. A later edit starts a new read;
  // the controller aborts that superseded GET and keeps mutation POSTs separate.
  function coalesce(run){let queued=null;return function(){if(queued)return queued;queued=new Promise((resolve,reject)=>queueMicrotask(()=>{queued=null;Promise.resolve().then(run).then(resolve,reject);}));return queued;};}
- return {create,filters,coalesce};
+ // A chart names a set of sessions. Following its link must list that set: an older text search or the
+ // record-status filter would silently narrow it. The normal menu does not use this and keeps the search.
+ function chartSessions(patch={}){return {...patch,search:'',quality:false};}
+ return {create,filters,coalesce,chartSessions};
 });
