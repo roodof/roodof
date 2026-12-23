@@ -18,7 +18,7 @@ from pler.usage import scan
 from pler.usage import archive, discovery
 from pler.usage.cache import _checksum
 from pler.usage.records import total
-from test_logs import claude_reply, write_jsonl
+from test_logs import claude_reply, stored_text, write_jsonl
 
 AT = '2026-10-28T10:00:00Z'
 LATER = '2026-10-28T10:01:00Z'
@@ -323,7 +323,8 @@ class ArchiveTests(unittest.TestCase):
                       content=[dict(type='output_text', text='REPLY-CANARY')]))]
         write_jsonl(codex, rows)
         self.explicit()
-        text = (self.cache / 'metadata-archive.json').read_text(encoding='utf-8')
+        text = stored_text(self.cache / archive.FILENAME)
+        self.assertIn('invented-model', text)  # the rows themselves are looked at, not only their compressed form
         for secret in PRIVATE:
             self.assertNotIn(secret, text)
         self.assertGreater(archive.archive_info()['stored_files'], 0)
@@ -357,7 +358,7 @@ class ArchiveTests(unittest.TestCase):
         write_jsonl(source, codex_rows())
         self.explicit()
         source.unlink()
-        (self.cache / 'metadata-archive.json').write_text('{invalid archive', encoding='utf-8')
+        (self.cache / archive.FILENAME).write_text('{invalid archive', encoding='utf-8')
         sessions, details = self.explicit()
         self.assertEqual(sessions, [])
         self.assertTrue(details['archive']['errors'])
@@ -420,7 +421,7 @@ class ArchiveTests(unittest.TestCase):
     def test_byte_limit_bounds_the_saved_envelope_and_reports_eviction(self):
         sources = self.both()
         self.explicit()
-        target = self.cache / 'metadata-archive.json'
+        target = self.cache / archive.FILENAME
         budget = target.stat().st_size - 1
         for source in sources:
             source.unlink()
@@ -460,7 +461,8 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(self.numbers(sessions), (1, 230, 1))
         self.assertTrue(sessions[0].archive_old_parser)
         self.assertEqual(details['archive']['old_parser_files'], 1)
-        text = (self.cache / 'metadata-archive.json').read_text(encoding='utf-8')
+        text = stored_text(self.cache / archive.FILENAME)
+        self.assertIn('reply-1', text)
         for secret in PRIVATE:
             self.assertNotIn(secret, text)
 
@@ -468,7 +470,7 @@ class ArchiveTests(unittest.TestCase):
         # On real logs (24 MB archive) rebuilding and rewriting it on every read took 21 s instead of 2.4 s.
         self.both()
         scan()
-        target = self.cache / 'metadata-archive.json'
+        target = self.cache / archive.FILENAME
         before = (target.read_bytes(), target.stat().st_mtime_ns)
         with patch.object(archive, 'sanitize', side_effect=AssertionError('unchanged rows rebuilt')), \
                 patch.object(archive, '_write', side_effect=AssertionError('unchanged archive rewritten')):
@@ -486,7 +488,8 @@ class ArchiveTests(unittest.TestCase):
         self.both()
         with patch('sys.stdout', io.StringIO()):
             main(['--days', '0', '--json', '--claude-dir', str(self.claude), '--codex-dir', str(self.codex)])
-        self.assertFalse((self.cache / 'metadata-archive.json').exists())
+        self.assertFalse((self.cache / archive.FILENAME).exists())
+        self.assertFalse((self.cache / archive.LEGACY).exists())
 
     def test_a_scan_loaded_before_clear_cannot_restore_the_cleared_archive_on_save(self):
         self.both()

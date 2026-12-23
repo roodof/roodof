@@ -10,7 +10,7 @@ from unittest.mock import patch
 from pler.usage import archive,claude_code,codex,scan
 from pler.usage.records import total
 from test_archive import claude_rows,codex_rows
-from test_logs import write_jsonl
+from test_logs import stored_text,write_jsonl
 
 
 class ArchiveSafetyTests(unittest.TestCase):
@@ -116,7 +116,9 @@ class ArchiveSafetyTests(unittest.TestCase):
         sessions,_=scan()
         self.assertEqual(total(sessions[0].tokens),230)
         for name in ('codex.json',archive.FILENAME):
-            self.assertNotIn('PRIVATE-NESTED',(self.cache/name).read_text('utf-8'))
+            text=stored_text(self.cache/name)
+            self.assertIn('reply-1',text)
+            self.assertNotIn('PRIVATE-NESTED',text)
 
     def test_source_that_grows_during_read_is_not_archived_under_the_earlier_signature(self):
         source=self.codex/'rollout-source.jsonl'

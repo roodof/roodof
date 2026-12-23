@@ -20,13 +20,14 @@ from .. import __version__
 from ..paths import cache_file, cache_folder, local_path, network
 from ..reporting import PARSER_VERSION, SCHEMA_VERSION
 from .. import statusline
-from . import archive, preferences, verdicts, work_items, identities, budgets
+from . import archive, packed, preferences, verdicts, work_items, identities, budgets
 from .records import _too_deep
 
 FORMAT = 1
 MANIFEST = 'manifest.json'
 MAX_MANIFEST_BYTES = 16384
 LIMITS = {archive.FILENAME: archive.MAX_BYTES,
+          archive.LEGACY: archive.LEGACY_BYTES,
           preferences.FILENAME: preferences.MAX_BYTES,
           verdicts.FILENAME: verdicts.MAX_BYTES,
           statusline.FILE: statusline.MAX_JOURNAL_BYTES,
@@ -35,6 +36,8 @@ LIMITS = {archive.FILENAME: archive.MAX_BYTES,
           budgets.FILENAME: budgets.MAX_BYTES}
 MAX_BUNDLE_BYTES = sum(LIMITS.values()) + MAX_MANIFEST_BYTES + 4096
 MAX_ROWS = 500000
+MAX_FILE_ROWS = 200000
+_ABOUT = {'agent', 'source', 'root', 'reader_key', 'last_seen', 'incomplete'}
 _HEX = re.compile('[a-f0-9]{64}')
 _VERSION = re.compile(r'\d{1,4}\.\d{1,4}\.\d{1,4}')
 _PARSER = re.compile(r'accounting-\d{4}-\d{2}-\d{2}\.\d{1,4}')
@@ -132,35 +135,82 @@ def read_file(path):
     return _read_bytes(_path(path), MAX_BUNDLE_BYTES)
 
 
-def _archive(data):
-    value = _json(data)
-    if (set(value) != {'format', 'files'} or type(value['format']) is not int
-            or value['format'] != archive.FORMAT or not isinstance(value['files'], dict)):
+def _own_json(data):
+    """_json for a large file that Roodof wrote. One that encodes back to exactly its own bytes repeats no name
+    and hides nothing between its values, so it does not need the slower strict reading."""
+    try:
+        value = json.loads(data)
+        if isinstance(value, dict) and _encoded(value) == data:
+            return value
+    except (ValueError, UnicodeError, RecursionError, TypeError, OverflowError):
+        pass
+    return _json(data)
+
+
+def _entries(files, names, opened):
+    """Accept only what a scan would store itself. `opened` gives the number of rows of an entry, then the rows."""
+    if not isinstance(files, dict):
         raise BackupError('unsupported')
-    if len(value['files']) > archive.MAX_FILES:
+    if len(files) > archive.MAX_FILES:
         raise BackupError('limit')
-    rows = 0
-    for key, entry in value['files'].items():
-        if (not isinstance(key, str) or not _HEX.fullmatch(key) or not isinstance(entry, dict)
-                or not {'agent', 'source', 'root', 'reader_key', 'last_seen', 'rows', 'checksum'} <= set(entry)
-                or set(entry) - {'agent', 'source', 'root', 'reader_key', 'last_seen', 'rows', 'checksum', 'incomplete'}
-                or ('incomplete' in entry and type(entry['incomplete']) is not bool)):
+    total = 0
+    for key, entry in files.items():
+        if (not _HEX.fullmatch(key) or not isinstance(entry, dict) or set(entry) != names
+                or type(entry['incomplete']) is not bool):
             raise BackupError('invalid')
-        if not isinstance(entry['rows'], list):
-            raise BackupError('invalid')
-        rows += len(entry['rows'])
-        if len(entry['rows']) > 200000 or rows > MAX_ROWS:
-            raise BackupError('limit')
         try:
-            clean = archive._entry(entry)
-            if (archive._identity(clean['agent'], clean['source']) != key
-                    or archive.sanitize(clean['agent'], clean['rows']) != clean['rows']):
+            about, steps = archive._described(entry), opened(entry)
+            count = next(steps)
+            total += count
+            if count > MAX_FILE_ROWS or total > MAX_ROWS:
+                raise BackupError('limit')
+            rows = next(steps)
+            if archive._identity(about['agent'], about['source']) != key or archive.sanitize(about['agent'], rows) != rows:
                 raise BackupError('invalid')
         except BackupError:
             raise
         except (ValueError, TypeError, OverflowError, RecursionError, KeyError) as error:
             raise BackupError('invalid') from error
-    return len(value['files'])
+    return set(files)
+
+
+def _archive(data):
+    value = _json(data)
+    if type(value.get('format')) is not int or value['format'] != archive.FORMAT:
+        raise BackupError('unsupported')
+    # The digest only spares a scan from checking every entry; here each one is opened anyway.
+    if (set(value) != {'format', 'generation', 'legacy', 'digest', 'files'}
+            or not isinstance(value['digest'], str) or not _HEX.fullmatch(value['digest'])
+            or type(value['generation']) is not int or value['generation'] < 0
+            or value['legacy'] is not None and not (isinstance(value['legacy'], list) and len(value['legacy']) == 2
+                                                    and all(type(number) is int for number in value['legacy']))):
+        raise BackupError('invalid')
+    def opened(entry):
+        yield packed.part(entry)['count']
+        rows = packed.unpacked(entry)
+        # The packed text holds these rows and nothing else.
+        if packed.encode(rows) != packed.unpack(entry):
+            raise BackupError('invalid')
+        yield rows
+    return _entries(value['files'], {*_ABOUT, 'checksum', 'size', 'count', 'packed'}, opened)
+
+
+def _earlier_archive(data):
+    """The archive as versions up to 0.9.35 wrote it."""
+    value = _own_json(data)
+    if (set(value) != {'format', 'files'} or type(value['format']) is not int
+            or value['format'] != archive.LEGACY_FORMAT or not isinstance(value['files'], dict)):
+        raise BackupError('unsupported')
+    def opened(entry):
+        rows = packed.checked(entry['rows'])
+        yield len(rows)
+        if archive._measured(rows) != entry['checksum']:
+            raise BackupError('invalid')
+        yield rows
+    # Its first releases did not store the mark of an incomplete copy.
+    files = {key: dict(entry, incomplete=entry.get('incomplete', False)) if isinstance(entry, dict) else entry
+             for key, entry in value['files'].items()}
+    return _entries(files, {*_ABOUT, 'checksum', 'rows'}, opened)
 
 
 def _preferences(data):
@@ -200,11 +250,13 @@ def _quota(data):
 def _validate_files(files):
     result = dict(archive_files=0, verdicts=0, quota_samples=0, retention_enabled=True,
                   work_items=0,work_links=0)
+    kept = set()
     for name, data in files.items():
         if name not in LIMITS or len(data) > LIMITS[name]:
             raise BackupError('limit')
-        if name == archive.FILENAME:
-            result['archive_files'] = _archive(data)
+        if name in (archive.FILENAME, archive.LEGACY):
+            kept |= (_archive if name == archive.FILENAME else _earlier_archive)(data)
+            result['archive_files'] = len(kept)
         elif name == preferences.FILENAME:
             result['retention_enabled'] = _preferences(data)
         elif name == verdicts.FILENAME:
@@ -349,6 +401,8 @@ def create(base=None):
                 path = cache_file(name, base)
                 if path is None:
                     raise BackupError('unsafe_path')
+                if name == archive.LEGACY and archive.includes_legacy(base):
+                    continue
                 content = _read_bytes(path, maximum, absent=True)
                 if content is not None:
                     files[name] = content
@@ -429,7 +483,7 @@ def restore(data, target):
         stage = Path(tempfile.mkdtemp(prefix='.pler-restore-', dir=str(target.parent)))
         for name, content in files.items():
             _write_new(stage / name, content)
-        _write_new(stage / archive.GENERATION, _encoded(dict(generation=1)))
+        _write_new(stage / archive.GENERATION, _encoded(dict(generation=1, since=0)))
         _sync_directory(stage)
         if _path(target) != target or target.exists():
             raise BackupError('exists')

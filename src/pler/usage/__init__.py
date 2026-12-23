@@ -10,11 +10,13 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 import sys
+import threading
 import time
 
 from . import claude_code, codex, records, unzstd, xxh64, zstd, accounting, reconcile, edit_paths, period_usage, checks
 from ..i18n import LANGUAGES, big, count, decimal, language, moment, say, window
 from ..paths import network
+from ..runtime import ScanCancelled
 from ..statusline import samples as claude_quota
 from .cache import FileCache, version
 from .forecast import outlook
@@ -32,25 +34,43 @@ from ..reporting import provenance,quality
 AGENTS = {'claude-code': 'Claude Code', 'codex': 'Codex'}
 
 
-# 0.9.33 changes I/O batches and merging, not extracted rows. Reuse 0.9.32
-# projections on upgrade (shipped Windows and LF source builds respectively).
-# An exact source fingerprint is required. Any further reader edit is a miss.
+# The readers now merge and store logs differently, but take the same rows from them: what 0.9.32 to 0.9.35 stored
+# (LF sources, as in the released packages) stays current. Each key is the exact fingerprint of the sources, so
+# any further reader edit is a miss until its rows were compared too.
 _COMPATIBLE_PROJECTIONS = {
-    '94bb8376fd5794a5': '1425c818097d27e2', '8fe0141447c0bcbb': '1b0e74bfeaf09931',
-    '08aac69dcb07c8ec': 'f4b0bf9c6a7883aa', 'a3249dda0d27d004': '35a98963784ab403',
+    'b46ee00d93997464': '35a98963784ab403',  # Claude Code
+    'fc8f2d81beb387c2': 'f4b0bf9c6a7883aa',  # Codex
 }
+
+
+class Finished:
+    """What a Rescan keeps of its last finished scan for the next one."""
+    def __init__(self, scope, whole, archive, caches, merges, samples):
+        self.scope, self.whole = scope, whole     # reader versions and folders; when everything was last read
+        self.archive, self.caches = archive, caches
+        self.merges, self.samples = merges, samples
 
 
 class Rescan:
     """scan() for a long-running page. A refresh whose inputs are all unchanged returns the previous sessions
     instead of merging every log again: the same found log files (path, size, modification time, file
     identity), the same discovery issues and reader versions, and Roodof's own cache, archive and retention files
-    as the previous scan left them. A result is reused for at most MAX_AGE seconds."""
+    as the previous scan left them. A result is reused for at most MAX_AGE seconds.
+
+    After any other change only the logs that belong together with a changed one are read (incremental.py);
+    everything is read again after WHOLE_AGE seconds, when the readers, the folders or the retention choice changed,
+    and after a scan that failed. What the scans store is written at most every `delay` seconds; flush() writes the
+    rest. Until then it only repeats logs that are still in place (Archive.finish)."""
     MAX_AGE = 3600
     ERROR_MAX_AGE = 5
+    WHOLE_AGE = 86400
 
-    def __init__(self):
+    def __init__(self, delay=0):
         self.kept = None
+        self.last = None
+        self.delay, self.saved_at = delay, None
+        self._retry = False
+        self._lock = threading.RLock()
         self._watched = ()
         self._older = ()
         self._cursor = 0
@@ -83,13 +103,54 @@ class Rescan:
         return False
 
     def __call__(self):
-        return scan(memo=self)
+        with self._lock:
+            try:
+                return scan(memo=self)
+            except ScanCancelled:
+                raise  # only a finished scan replaces what is kept
+            except BaseException:
+                if self.last is not None: self.last.merges = {}
+                raise
+
+    def wait(self):
+        """Seconds until the next scan or flush should write."""
+        passed = self.delay if self.saved_at is None else time.monotonic() - self.saved_at
+        return self.delay - passed if 0 <= passed < self.delay else 0
+
+    def merges(self, scope, archive):
+        """The parts of the last merge that this scan may build on."""
+        last = self.last
+        if (last is None or last.scope != scope or last.archive.scan_generation != archive.scan_generation
+                or last.archive.enabled != archive.enabled or not 0 <= time.monotonic() - last.whole < self.WHOLE_AGE):
+            return {}
+        return last.merges
+
+    def unsaved(self):
+        with self._lock:
+            last = self.last
+            return last is not None and (bool(last.archive.unsaved())
+                                         or any(cached.unsaved() for cached in last.caches.values()))
+
+    def flush(self, timeout=-1):
+        """Write what earlier scans left in memory, unless a scan is still running after `timeout` seconds.
+        Returns whether anything was left to write."""
+        if not self._lock.acquire(timeout=timeout): return False
+        try:
+            if not self.unsaved(): return False
+            untouched = self.kept is not None and self.kept[1] == self.own_files()
+            for cached in self.last.caches.values(): cached.save()
+            if self.last.archive.finish()['stale_snapshot']: self.last = None
+            self.saved_at = time.monotonic()
+            if untouched: self.kept = (self.kept[0], self.own_files(), *self.kept[2:])
+            return True
+        finally: self._lock.release()
 
     @staticmethod
     def own_files():
         from . import archive, preferences, identities, sources
         from ..paths import cache_file
-        names = ('claude.json', 'codex.json', archive.FILENAME, archive.GENERATION, preferences.FILENAME, identities.FILENAME, sources.FILENAME)
+        names = ('claude.json', 'codex.json', archive.FILENAME, archive.LEGACY, archive.GENERATION, preferences.FILENAME,
+                 identities.FILENAME, sources.FILENAME)
         signatures = []
         for name in names:
             path = cache_file(name)
@@ -116,14 +177,14 @@ class Rescan:
         kept = self.kept
         if kept is None or kept[0] != inputs:
             return None
-        details=kept[4]
-        failed=bool(details.get('skipped') or (details.get('archive') or {}).get('errors'))
-        maximum=self.ERROR_MAX_AGE if failed else self.MAX_AGE
+        maximum=self.ERROR_MAX_AGE if self._retry else self.MAX_AGE
         if not 0 <= time.monotonic() - kept[2] < maximum:
             return None
         return kept[3:] if kept[1] == self.own_files() else None
 
-    def keep(self, inputs, sessions, details):
+    def keep(self, inputs, sessions, details, retry=False):
+        """`retry`: reading again may give more although no input changes, so the result is soon out of date."""
+        self._retry = retry or bool((details.get('archive') or {}).get('errors'))
         self.kept = (inputs, self.own_files(), time.monotonic(), sessions, details)
 
     def _watch_recent(self, inputs, *manifests, statusline=True):
@@ -161,6 +222,36 @@ class Rescan:
                 watched[str(journal)] = self._signature(journal)
         self._watched = tuple(watched.items())
         self._directories = tuple(directories.items())
+
+
+def _read_changed(memo, scope, inputs, claude_files, codex_files, archive, caches, access, skipped, remember_identity):
+    """Like reading every log, for a page that has read them before: (sessions, identity samples taken before and
+    after the read, the two parts)."""
+    from . import identities, incremental
+    stamps = {row[0]: row[1:] for row in inputs[1] if len(row) == 4}
+    merges, places = memo.merges(scope, archive), incremental.Places()
+    parts = [incremental.Part(agent, files, stamps, archive, caches.get(agent), places, merges.get(agent))
+             for agent, files in (('codex', codex_files), ('claude-code', claude_files))]
+    known = memo.last.samples if merges else {}
+    def samples():
+        """A log that is not read again is still the file object of its last read."""
+        if not remember_identity: return {}
+        unread = {str(path) for part in parts for path in part.unread}
+        paths = [path for path in (*claude_files, *codex_files) if str(path) in unread or str(path) not in known]
+        found = {name: value for name, value in known.items() if name in stamps and name not in unread}
+        found.update(identities.sample(paths))
+        return found
+    before = samples()  # also of a log that joins during the read: it was still unchanged when the scan began
+    def rollouts(live, stored, witness):
+        return codex.read(live, caches.get('codex'), access, archive, replay=stored, witness=witness, places=places)
+    def transcripts(live, stored, witness):
+        issues = []
+        return claude_code.read(live, issues, cache=caches.get('claude-code'), access=access, archive=archive,
+                                replay=stored, witness=witness), issues
+    codex_sessions, issues = parts[0].read(rollouts)
+    claude_sessions, more = parts[1].read(transcripts)
+    for path, reason in (*issues, *more): records.note_file_issue(skipped, path, reason)
+    return claude_sessions + codex_sessions, before, samples(), parts
 
 
 @input_limits.scoped
@@ -203,28 +294,44 @@ def scan(claude_folders=None, codex_folders=None, retain=False, memo=None):
                                  claude_quota=claude_quota() if claude_folders is None else [])
     from . import identities
     remember_identity = retain or claude_folders is None or codex_folders is None
-    identity_before = identities.sample([*claude_files, *codex_files]) if remember_identity else {}
-    archive=archive_rules.Archive(enabled=retain or claude_folders is None or codex_folders is None)
-    cached = FileCache('codex', codex_key) if codex_folders is None else None
-    archive.prepare('codex',codex_files,codex_manifest,codex_key,cached,persistent=retain or codex_folders is None)
-    codex_sessions, codex_skipped = codex.read(codex_files, cached,access,archive)
-    skipped.extend(codex_skipped)
-    if cached:
-        cached.save()
-    claude_cache = FileCache('claude', claude_key) if claude_folders is None else None
+    identity_before = identities.sample([*claude_files, *codex_files]) if remember_identity and memo is None else {}
+    last = memo.last if memo is not None else None
+    archive=archive_rules.Archive(enabled=retain or claude_folders is None or codex_folders is None,previous=last and last.archive)
+    caches = {agent: FileCache(name, key, last and last.caches.get(agent)) for agent, name, key, folders in
+              (('codex', 'codex', codex_key, codex_folders), ('claude-code', 'claude', claude_key, claude_folders)) if folders is None}
+    codex_cache, claude_cache = caches.get('codex'), caches.get('claude-code')
+    # Both before either is read: what the archive can keep depends on every log that is still in place.
+    archive.prepare('codex',codex_files,codex_manifest,codex_key,codex_cache,persistent=retain or codex_folders is None)
     archive.prepare('claude-code',claude_files,claude_manifest,claude_key,claude_cache,persistent=retain or claude_folders is None)
-    sessions = assign(claude_code.read(claude_files, skipped, cache=claude_cache,access=access,archive=archive) + codex_sessions)
-    if claude_cache:
-        claude_cache.save()
+    if memo is None:
+        codex_sessions, codex_skipped = codex.read(codex_files, codex_cache,access,archive)
+        skipped.extend(codex_skipped)
+        sessions = claude_code.read(claude_files, skipped, cache=claude_cache,access=access,archive=archive) + codex_sessions
+    else:
+        scope = codex_key, claude_key, claude_folders, codex_folders, retain
+        sessions, identity_before, identity_after, parts = _read_changed(
+            memo, scope, inputs, claude_files, codex_files, archive, caches, access, skipped, remember_identity)
+    assign(sessions)
+    write = memo is None or not memo.wait()
+    for cached in caches.values(): cached.save(archive.scan_generation, write)
     quota_groups=source_groups(claude_manifest,codex_manifest,
         [*claude_files,*(path for agent,path in archive.used if agent=='claude-code')],
         [*codex_files,*(path for agent,path in archive.used if agent=='codex')])
-    details=dict(claude_files=len(claude_files), codex_files=len(codex_files), skipped=skipped,archive=archive.finish(),observed_at=observed_at,
+    details=dict(claude_files=len(claude_files), codex_files=len(codex_files), skipped=skipped,archive=archive.finish(write),observed_at=observed_at,
                  claude_quota=claude_quota() if claude_folders is None else [],quota_source_groups=quota_groups)
-    if remember_identity and not (details['archive'] or {}).get('stale_snapshot'):
-        details['identity'] = identities.bind(sessions, identity_before, identities.sample([*claude_files, *codex_files]))
-    if memo is not None and not (details['archive'] or {}).get('stale_snapshot'):
-        memo.keep(inputs,sessions,dict(details,skipped=list(skipped)))
+    if (details['archive'] or {}).get('stale_snapshot'):
+        if memo is not None: memo.last = None
+        return sessions,details
+    if remember_identity:
+        details['identity'] = identities.bind(sessions, identity_before,
+            identities.sample([*claude_files, *codex_files]) if memo is None else identity_after)
+    if memo is not None:
+        now = time.monotonic()
+        partial = any(part.kept for part in parts)
+        memo.last = Finished(scope, last.whole if partial else now, archive, caches,
+                             {part.agent: part.merge for part in parts} if all(part.merge for part in parts) else {}, identity_after)
+        if write: memo.saved_at = now
+        memo.keep(inputs,sessions,dict(details,skipped=list(skipped)),any(part.unsettled for part in parts))
     return sessions,details
 
 

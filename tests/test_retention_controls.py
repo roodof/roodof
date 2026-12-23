@@ -47,7 +47,7 @@ class RetentionControlTests(unittest.TestCase):
         self.assertEqual((value['stored_files'],value['archive_files']),(1,0))
         self.assertGreater(value['stored_bytes'],0)
         self.assertEqual((value['max_days'],value['max_files'],value['max_bytes']),
-                         (365,2048,64*1024*1024))
+                         (365,2048,24*1024*1024))
         self.assertFalse(value['stale_snapshot'])
 
     def test_disabling_hides_deleted_history_without_loading_or_erasing_it_then_reenable_restores(self):

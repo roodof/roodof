@@ -19,7 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # Python 3.9 is not offered for newer Ubuntu images.
+        os: [windows-latest, macos-latest, ubuntu-24.04]
         python: ["3.9", "3.12", "3.14"]
     steps:
       - uses: actions/checkout@v7

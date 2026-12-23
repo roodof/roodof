@@ -310,8 +310,15 @@ def project_view(sessions, sources, days=30, agent='all', project='all', now=Non
 
 
 class UsageDashboard:
+    # What a scan keeps for the next start is written at most this often (seconds) and when the page closes. The
+    # rows of a log that disappeared are written at once: they exist nowhere else.
+    SAVE_DELAY = 600
+
     def __init__(self, reader=None, git_reader=None, verdicts=None, survival=None, work_items=None, plan_choice=None, budgets=None, manage_sources=True):
-        self.reader = reader or Rescan()
+        self.reader = reader or Rescan(delay=self.SAVE_DELAY)
+        self._saver = None
+        self._preview = None
+        self._titles = {}
         self.manage_sources = manage_sources
         self.verdict_store = verdicts or Folder()
         self.work_store = work_items if work_items is not None else work_rules.Folder()
@@ -542,6 +549,28 @@ class UsageDashboard:
                 with self.lock:
                     if self._cancel is event:
                         self._cancel = None
+            self._save_later()
+
+    def _save_later(self):
+        if not isinstance(self.reader, Rescan) or not self.reader.unsaved():
+            return
+        with self.lock:
+            if self._closed or self._saver is not None:
+                return
+            self._saver = threading.Timer(max(1, self.reader.wait()), self._save_now)
+            self._saver.daemon = True
+            self._saver.start()
+
+    def _save_now(self):
+        with self.lock:
+            self._saver = None
+        self.save()
+
+    def save(self, timeout=5.0):
+        """Write what the scans since the last save found. One that still runs saves for itself when it is due."""
+        if isinstance(self.reader, Rescan) and self.reader.flush(timeout) and self._preview:
+            from .usage.archive import save_startup_preview
+            save_startup_preview(*self._preview)
 
     def close(self, timeout=1.0):
         """Cancel future work; wait briefly, never promise to interrupt a blocked OS read."""
@@ -560,11 +589,16 @@ class UsageDashboard:
             self.generation += 1
             if self._cancel is not None:
                 self._cancel.set()
+            if self._saver is not None:
+                self._saver.cancel()
+                self._saver = None
             thread = self.thread
         finally:
             self.lock.release()
         if thread is not None and thread is not threading.current_thread():
             thread.join(max(0.0, deadline-time.monotonic()))
+        if timeout > 0:
+            self.save(max(0.0, deadline-time.monotonic()))
         return thread is None or not thread.is_alive()
 
     def clear_archive(self):
@@ -583,6 +617,7 @@ class UsageDashboard:
     def set_retention(self,enabled):
         from .usage.archive import set_retention
         with self.lock:
+            self.save(timeout=0)  # what was read under the earlier choice still follows it
             result=set_retention(enabled)
             if not result.get('ok'): return dict(ok=False,errors=result.get('errors',1))
             self._replace_after_settings()
@@ -850,7 +885,7 @@ class UsageDashboard:
             stage = 'titles'
             if not sources.get('demo'):
                 from .usage.session_titles import inspect as inspect_titles
-                sources['session_titles'], sources['title_status'] = inspect_titles(sessions)
+                sources['session_titles'], sources['title_status'] = inspect_titles(sessions, memo=self._titles)
             else:
                 sources['title_status'] = {session_code(s):dict(state='fallback', reason='demo') for s in sessions}
             if (sources.get('archive') or {}).get('stale_snapshot'):
@@ -887,12 +922,14 @@ class UsageDashboard:
                 self.failure_code = None
             # The UI can use the live result immediately, even during the optional save.
             history = sources.get('archive') or {}
+            self._preview = None
             if (isinstance(self.reader, Rescan) and complete and not sources.get('demo')
                     and not sources.get('skipped') and history.get('enabled')
                     and not history.get('errors') and not history.get('evicted_files')):
                 from .usage.archive import save_startup_preview
-                save_startup_preview(history.get('scan_generation'), int(completed.timestamp()),
-                                     totals['sessions'], totals['total_tokens'])
+                self._preview = (history.get('scan_generation'), int(completed.timestamp()),
+                                 totals['sessions'], totals['total_tokens'])
+                save_startup_preview(*self._preview)
             if defer_git:
                 stage = 'git'
                 try:

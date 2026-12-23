@@ -11,10 +11,10 @@ import unittest
 from unittest.mock import patch
 
 from pler.dashboard import project_view, session_view
-from pler.usage import archive, scan
+from pler.usage import archive, packed, scan
 from pler.usage.checks import classify, outcome, summary
 from pler.usage.records import Session
-from test_logs import USAGE, claude_reply, write_jsonl
+from test_logs import USAGE, claude_reply, stored_text, write_jsonl
 
 SECRET = 'SECRET-COMMAND-TEXT'
 
@@ -123,7 +123,7 @@ class ReaderTests(unittest.TestCase):
         ]
 
     def stored_text(self):
-        return ''.join(path.read_text('utf-8') for path in self.cache.glob('*.json'))
+        return ''.join(map(stored_text, self.cache.glob('*.json')))
 
     def test_claude_checks_use_the_tool_answer_and_never_keep_the_command(self):
         write_jsonl(self.claude / 'shop' / 's1.jsonl', self.claude_session())
@@ -136,8 +136,8 @@ class ReaderTests(unittest.TestCase):
         self.assertNotIn(SECRET, self.stored_text())
         self.assertNotIn('pytest', self.stored_text())
         # Only answers to check commands are kept; the plain `ls` answer is not.
-        rows = json.loads((self.cache / 'claude.json').read_text('utf-8'))['files']
-        answers = [result['id'] for value in rows.values() for row in value['rows'] for result in row.get('results', ())]
+        entries = json.loads((self.cache / 'claude.json').read_text('utf-8'))['entries']
+        answers = [result['id'] for entry in entries.values() for row in packed.unpacked(entry) for result in row.get('results', ())]
         self.assertEqual(sorted(answers), ['t1', 't3', 't4', 't5', 't6'])
         sessions_again, _ = scan()  # from the cache
         self.assertEqual(sessions_again[0].checks, checks)

@@ -113,7 +113,9 @@ def _budget_evidence(rows):
     return proof[0], found
 
 
-def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
+def codex_sessions(paths,cache,reader,decode,access=None,archive=None,replay=None,witness=None,places=None):
+    """`replay`: the stored copies to include, by default all of them; `witness` is told the rows of every log that
+    takes part, and `places` finds the repositories of logged folders (incremental.py)."""
     sessions,streams,issues,projects = {},[],[],defaultdict(set)
     live_streams=[]
     # Archived copies can outnumber live logs. Build each proof once per scan,
@@ -127,7 +129,7 @@ def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
     parents,threads,compactions,activity = defaultdict(list),defaultdict(set),set(),set()
     responses,events,checkpoints,locations = defaultdict(list),defaultdict(list),defaultdict(list),defaultdict(list)
     related = {}
-    project_roots,project_keys = ProjectRoots(),{}
+    project_roots,project_keys = places or ProjectRoots(),{}
     def project_key(value):
         if value not in project_keys:
             found=project_roots._git_root(value)
@@ -154,7 +156,7 @@ def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
     if access is not None: access.read_phase()
     live=discovery.unique(paths)
     live_paths = {str(value) for value in live}
-    replay=archive.replay('codex') if archive is not None else []
+    if replay is None: replay=archive.replay('codex') if archive is not None else []
     for original in live+discovery.unique(replay):
         input_limits.checkpoint()
         try:input_limits.available()
@@ -180,7 +182,7 @@ def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
                 if cache: cache.put(path,rows,point)
             if rows is not None and not admitted:
                 input_limits.admit(rows);admitted=True
-            if archive is not None and not archived: archive.observe('codex',path,rows,cache.checksum(path) if cache else None)
+            if archive is not None and not archived: archive.observe('codex',path,rows,cache.stored(path) if cache else None)
         except input_limits.ReadLimitExceeded:
             note_file_issue(issues,path,'ReadLimitExceeded');continue
         except (OSError,ValueError,RuntimeError) as error:
@@ -192,6 +194,7 @@ def codex_sessions(paths,cache,reader,decode,access=None,archive=None):
             if not admitted:input_limits.admit(rows)
         except input_limits.ReadLimitExceeded:
             note_file_issue(issues,path,'ReadLimitExceeded');continue
+        if witness is not None: witness(original,path,rows)
         if (archived and archive is not None and archive.old('codex',path)
                 and covered(rows)):
             # A live file carries everything this older reader's archive copy says: counting it adds nothing, and

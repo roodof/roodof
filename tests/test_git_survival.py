@@ -73,9 +73,14 @@ def text(*lines):
     return ('\n'.join(lines) + '\n').encode()
 
 
+def forget():
+    git_survival._MEMO.clear()
+    git_survival._CHANGES.clear()
+
+
 class SurvivalTests(unittest.TestCase):
     def setUp(self):
-        git_survival._MEMO.clear()
+        forget()
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name) / 'shop'
@@ -154,6 +159,55 @@ class SurvivalTests(unittest.TestCase):
         self.repo.commit(self.base, [session], minutes=30)
         self.assertEqual(survival(self.repo.git, [session])[session]['kept'], 0)
 
+    def reads(self, *arguments, **options):
+        """(the counts, the ids of the files that were opened for them)."""
+        original, found = git_survival._Reader.lines, set()
+        def lines(reader, key):
+            if key not in reader.files:
+                found.add(key)
+            return original(reader, key)
+        with unittest.mock.patch.object(git_survival._Reader, 'lines', lines):
+            return survival(self.repo.git, *arguments, **options), found
+
+    def test_a_new_head_reads_only_the_files_that_differ_there(self):
+        def blob(value):
+            return hashlib.sha1(b'blob %d\0' % len(value) + value).hexdigest()
+        one, two = text('ONE = 1'), text('TWO = 2')
+        session = self.repo.commit(dict(self.base, **{'one.py': one, 'two.py': two}), [self.first], minutes=5)
+        self.assertEqual(self.reads([session]), ({session: dict(added=2, kept=2, files=2, skipped=0)}, {blob(one), blob(two)}))
+        changed = text('ONE = 11')
+        later = self.repo.commit(dict(self.base, **{'one.py': changed, 'two.py': two}), [session], minutes=30)
+        self.assertEqual(self.reads([session]), ({session: dict(added=2, kept=1, files=2, skipped=0)}, {blob(one), blob(changed)}))
+        # The next commit touches neither file: nothing is read, and the answer is that of a first look.
+        self.repo.commit({'README.md': text('Other text'), 'src/app.py': self.base['src/app.py'], 'one.py': changed, 'two.py': two},
+                         [later], minutes=40)
+        self.assertEqual(self.reads([session]), ({session: dict(added=2, kept=1, files=2, skipped=0)}, set()))
+        forget()
+        self.assertEqual(self.reads([session])[0], {session: dict(added=2, kept=1, files=2, skipped=0)})
+
+    def test_a_file_that_could_not_be_read_is_tried_again_at_the_next_head(self):
+        value = text('A = 1')
+        session = self.repo.commit(dict(self.base, **{'a.py': value}), [self.first], minutes=5)
+        key = hashlib.sha1(b'blob %d\0' % len(value) + value).hexdigest()
+        stored = self.repo.git / 'objects' / key[:2] / key[2:]
+        kept = stored.read_bytes()
+        stored.unlink()
+        self.assertEqual(survival(self.repo.git, [session])[session], dict(added=0, kept=0, files=0, skipped=1))
+        self.assertEqual(git_survival._CHANGES, {})
+        stored.write_bytes(kept)
+        self.repo.commit(dict(self.base, **{'a.py': value, 'b.py': text('B = 1')}), [session], minutes=30)
+        self.assertEqual(survival(self.repo.git, [session])[session], dict(added=1, kept=1, files=1, skipped=0))
+
+    def test_remembered_changes_stay_bounded_and_the_unused_ones_go_first(self):
+        count = lambda number: dict(added=number, kept=0, files=1, skipped=0)
+        with unittest.mock.patch.object(git_survival, 'MAX_CHANGES', 3):
+            git_survival._use_changes({'a': count(1), 'b': count(2)})
+            git_survival._use_changes({'c': count(3)})
+            git_survival._use_changes({'a': count(1), 'd': count(4)})
+            self.assertEqual(list(git_survival._CHANGES), ['c', 'a', 'd'])
+            git_survival._use_changes({str(number): count(number) for number in range(5)})
+            self.assertEqual(list(git_survival._CHANGES), ['0', '1', '2'])
+
 
 class SavedCountTests(unittest.TestCase):
     def setUp(self):
@@ -164,7 +218,7 @@ class SavedCountTests(unittest.TestCase):
 
     def restart(self):
         """A new process: the in-memory counts are gone."""
-        git_survival._MEMO.clear()
+        forget()
         return git_survival.Saved(self.cache)
 
     def test_counts_survive_a_restart_and_the_file_names_nothing(self):
@@ -174,17 +228,23 @@ class SavedCountTests(unittest.TestCase):
         for private in (self.session, self.first, str(self.repo.git), str(self.root), SECRET, 'a.py', 'A = 1'):
             self.assertNotIn(private, stored)
         value = json.loads(stored)
-        self.assertEqual(sorted(value), ['counts', 'format', 'version'])
+        self.assertEqual(sorted(value), ['changes', 'counts', 'format', 'version'])
         self.assertEqual(list(value['counts'].values()), [[2, 2, 1, 0]])
+        self.assertEqual(list(value['changes'].values()), [[2, 2, 1, 0]])
         with unittest.mock.patch.object(git_survival._Reader, 'lines', side_effect=AssertionError('read again')):
+            self.assertEqual(survival(self.repo.git, [self.session], store=self.restart()), first)
+            # After a restart, too, a HEAD that differs elsewhere needs none of the measured files.
+            self.repo.commit(dict(self.base, **{'a.py': text('A = 1', 'B = 2'), 'b.py': text('B = 1')}), [self.session], minutes=30)
             self.assertEqual(survival(self.repo.git, [self.session], store=self.restart()), first)
 
     def test_damaged_foreign_or_cut_short_counts_are_never_reused(self):
         survival(self.repo.git, [self.session], store=git_survival.Saved(self.cache))
         value = json.loads(self.saved.read_text('utf-8'))
+        broken = lambda numbers: {name: dict.fromkeys(value[name], numbers) for name in ('counts', 'changes')}
         damaged = (json.dumps(dict(value, version='0' * 16)), 'not json',
-                   json.dumps(dict(value, counts={key: [2, -1, 1, 0] for key in value['counts']})),
-                   json.dumps(dict(value, counts={key: [2, '2', 1, 0] for key in value['counts']})))
+                   json.dumps({name: item for name, item in value.items() if name != 'changes'}),
+                   json.dumps(dict(value, **broken([2, -1, 1, 0]))),
+                   json.dumps(dict(value, **broken([2, '2', 1, 0]))))
         original, reads = git_survival._Reader.lines, []
         def counted(reader, key):
             reads.append(key)
@@ -199,7 +259,8 @@ class SavedCountTests(unittest.TestCase):
         self.saved.unlink()
         with unittest.mock.patch.object(git_survival, 'MAX_BYTES', 1):
             survival(self.repo.git, [self.session], store=self.restart())
-        self.assertEqual(json.loads(self.saved.read_text('utf-8'))['counts'], {})
+        value = json.loads(self.saved.read_text('utf-8'))
+        self.assertEqual((value['counts'], value['changes']), ({}, {}))
 
     def test_cache_reset_removes_the_counts_and_the_page_keeps_them_by_default(self):
         from pler.dashboard import UsageDashboard

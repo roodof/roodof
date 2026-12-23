@@ -235,8 +235,10 @@ def _read_rows(path, resume=None, point=None):
     return rows
 
 
-def read(paths, skipped=None, cache=None, access=None, archive=None):
-    """Merge copies before attribution; source order never determines a project's usage."""
+def read(paths, skipped=None, cache=None, access=None, archive=None, replay=None, witness=None):
+    """Merge copies before attribution; source order never determines a project's usage. `replay`: the stored
+    copies to include, by default all of them; `witness` is told the rows of every log that takes part
+    (incremental.py)."""
     from collections import defaultdict
     sessions, replies, prompts, answers = {}, defaultdict(list), defaultdict(list), {}
     archive_coverage = {}
@@ -244,7 +246,7 @@ def read(paths, skipped=None, cache=None, access=None, archive=None):
     if access is not None: access.read_phase()
     live=discovery.unique(paths)
     live_paths = {str(value) for value in live}
-    replay=archive.replay('claude-code') if archive is not None else []
+    if replay is None: replay=archive.replay('claude-code') if archive is not None else []
     for original in live+discovery.unique(replay):
         input_limits.checkpoint()
         try:input_limits.available()
@@ -281,7 +283,7 @@ def read(paths, skipped=None, cache=None, access=None, archive=None):
                     if prior is not None:
                         input_limits.admit(prior)
                         rows=prior
-                else: archive.observe('claude-code',path,rows,cache.checksum(path) if cache else None)
+                else: archive.observe('claude-code',path,rows,cache.stored(path) if cache else None)
         except input_limits.ReadLimitExceeded:
             note_file_issue(skipped,path,'ReadLimitExceeded');continue
         except OSError as error:
@@ -293,6 +295,7 @@ def read(paths, skipped=None, cache=None, access=None, archive=None):
             if not admitted:input_limits.admit(rows)
         except input_limits.ReadLimitExceeded:
             note_file_issue(skipped,path,'ReadLimitExceeded');continue
+        if witness is not None: witness(original,path,rows)
         affected,name,current=[],str(path),None
         for index,row in enumerate(rows):
             if row.get('type')=='pler_file_issue':

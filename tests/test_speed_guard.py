@@ -2,7 +2,7 @@
 
 CI machines differ in speed, so no test here compares with a fixed number of seconds. Each compares two
 timings taken in the same process on the same invented logs (speed_logs.py): Roodof's work against plain
-json.loads of the same bytes, or one Roodof path against another. The limits are about twice the largest ratio
+json.loads of the same rows, or one Roodof path against another. The limits are about twice the largest ratio
 seen on Windows and Linux with Python 3.9, 3.12 and 3.14 on 30 October 2026 (in the comments), so ordinary
 noise passes and a regression like 0.2.11's ninefold later read does not; smaller slowdowns are left to the
 recorded measurements. That the page's unchanged refresh merges nothing is checked by test_rescan.py.
@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from pler.usage import claude_code, codex, scan
+from pler.usage import claude_code, codex, packed, scan
 from pler.usage.cache import FileCache
 from pler.usage.zstd import decoder
 from speed_logs import best, claude_lines, codex_lines
@@ -68,11 +68,16 @@ class SpeedGuardTests(unittest.TestCase):
                 self.assertLess(ratio, 10, 'reading took %.1f times a plain JSON parse' % ratio)
 
     def test_a_later_read_of_unchanged_logs_stays_cheap(self):
-        # Seen: 12-21 times a plain parse of the reader caches on Windows, 18-28 on Linux.
+        # Seen on 23 December 2026, since the caches are compressed: 9-20 times unpacking the cached rows on
+        # Windows, 4-8 on Linux.
         scan()
         caches = [self.root / 'cache' / name for name in ('claude.json', 'codex.json')]
-        ratio = best(scan) / best(lambda: [json.loads(path.read_bytes()) for path in caches])
-        self.assertLess(ratio, 60, 'a later read took %.1f times parsing its caches' % ratio)
+        def rows():
+            for path in caches:
+                for entry in json.loads(path.read_bytes())['entries'].values():
+                    self.assertTrue(packed.unpacked(entry))
+        ratio = best(scan) / best(rows)
+        self.assertLess(ratio, 40, 'a later read took %.1f times unpacking its cached rows' % ratio)
 
     def test_a_grown_log_is_read_on_from_where_the_last_read_ended(self):
         # Preserve the original parser-only guard; also measure the verification/persistence pipeline.

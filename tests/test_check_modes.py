@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from pler.usage import scan
 from pler.usage.checks import classify, outcome
-from test_logs import codex_rows, write_jsonl
+from test_logs import codex_rows, stored_text, write_jsonl
 
 
 class CheckModeTests(unittest.TestCase):
@@ -90,7 +90,8 @@ class CheckModeTests(unittest.TestCase):
             self.assertEqual(sessions[0].checks,again[0].checks)
             self.assertEqual({key:sessions[0].checks['test'][key] for key in ('runs','passed','failed','last')},
                              dict(runs=1,passed=1,failed=0,last='passed'))
-            persisted=''.join(path.read_text('utf-8') for path in cache.glob('*.json'))
+            persisted=''.join(map(stored_text,cache.glob('*.json')))
+            self.assertIn('mode-3',persisted)  # the check that did run
             for private in ('PRIVATE-CHECK-MODE-OUTPUT','--help','--collect-only','--no-run','pytest'):
                 self.assertNotIn(private,persisted)
 

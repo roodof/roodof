@@ -1,7 +1,7 @@
 // First visible frame and help round trip, on the invented profiles served by tools/review_fixture.py.
 // ROODOF_QA_RECORDS, ROODOF_QA_EMPTY and ROODOF_QA_SLOW are fixture folders; ROODOF_QA_OUT receives screenshots.
 // ROODOF_QA_DAMAGED is a missing-file fixture; its lost file is put back during the disk part.
-// Pass frames, errors, disk or help to run one part; the parts do not depend on each other.
+// Pass frames, errors, disk, setup or help to run one part; the parts do not depend on each other.
 import {chromium} from 'playwright';
 import {readFile,mkdir,rename} from 'node:fs/promises';
 import path from 'node:path';
@@ -219,6 +219,20 @@ try{
   }
   await page.locator('[data-route=work]').click();await page.screenshot({path:path.join(out,'after-help-'+lang+(blocked?'-blocked':'')+'.png')});
   results.push({name:'help-'+lang+(blocked?'-blocked':'')});await context.close();
+ }
+ // The setup panel covers the saved screen, which the menu already marks. Asking for that screen must still open it.
+ if(runs('setup'))for(const [screen,shown] of [['sessions','.tabulator-row'],['overview','#usage-content canvas'],['quota','.workspace-head h1'],['settings','#settings-tab-sources']]){
+  const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage();page.on('pageerror',error=>errors.push('setup '+screen+': '+error.message));
+  const covered=async()=>{await page.locator('#first-use').waitFor();assert.equal(await page.locator('.workspace-head h1').isVisible(),false);};
+  const uncovered=async how=>{
+   await page.locator('#first-use').waitFor({state:'hidden'});await page.locator(shown).first().waitFor();
+   assert.equal(await page.evaluate(()=>document.body.dataset.screen),screen,how);assert.equal(await page.evaluate(()=>document.activeElement.tagName),'H1',how);
+  };
+  await page.goto(saved(records,'en',{screen}));await page.waitForFunction(()=>document.getElementById('first-use')?.dataset.action==='sessions');
+  await covered();await page.locator(`[data-route=${screen}]`).click();await uncovered('menu');
+  if(screen==='sessions'){await page.reload();await covered();await page.keyboard.press('Control+k');await page.locator('.ws-command').first().click();await uncovered('Ctrl K');}
+  if(screen==='settings'){await page.locator(shown).click();await page.locator('#first-use-reopen').click();await covered();await page.locator('[data-route=settings]').click();await uncovered('Check record sources');}
+  results.push({name:'setup-'+screen});await context.close();
  }
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify(results));

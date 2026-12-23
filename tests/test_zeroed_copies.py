@@ -12,7 +12,7 @@ from pler.usage.accounting import MAX_COUNT
 from pler.usage import claude_code
 from pler.usage.cache import FileCache, version
 from pler.usage.records import total
-from test_logs import claude_reply, write_jsonl
+from test_logs import claude_reply, stored_text, write_jsonl
 
 SECRET = 'INVENTED-PRIVATE-TEXT-AND-COMMAND'
 FIELDS = ('input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens', 'output_tokens')
@@ -172,7 +172,8 @@ class ZeroedCopyTests(unittest.TestCase):
                 write_jsonl(self.a, [prompt(), zeroed()] + ([reply()] if witnessed else []))
                 cache = FileCache('zeroed-'+str(witnessed), version(claude_code))
                 issues = [];first = claude_code.read([self.a], issues, cache=cache);cache.save()
-                saved = cache.path.read_text('utf-8')
+                saved = stored_text(cache.path)
+                self.assertIn('zeroed_usage_thinking', saved)
                 for private in (SECRET, '"command"', '"text"'):
                     self.assertNotIn(private, saved)
                 cached = FileCache('zeroed-'+str(witnessed), version(claude_code))

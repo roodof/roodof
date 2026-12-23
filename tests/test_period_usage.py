@@ -13,7 +13,7 @@ from pler.usage.cache import FileCache
 from pler.usage.period_usage import analyze, event_time
 from pler.usage.timeline import before_period
 from pler.usage.records import Session, total
-from test_logs import write_jsonl
+from test_logs import stored_text, write_jsonl
 
 
 NOW=datetime(2026,10,29,12,tzinfo=timezone.utc)
@@ -235,7 +235,8 @@ class PeriodUsageTests(unittest.TestCase):
                     cached=reader([self.path],cache=FileCache(agent,'invented-period-key'))
                     cached=cached[0] if agent=='codex' else cached
                 self.assertEqual(analyze(first,SINCE,NOW),analyze(cached,SINCE,NOW))
-                encoded=(self.root/'cache'/(agent+'.json')).read_text('utf-8')
+                encoded=stored_text(self.root/'cache'/(agent+'.json'))
+                self.assertIn('same',encoded)
                 self.assertNotIn('_usage_events',encoded)
                 self.assertNotIn(TRANSCRIPT,encoded)
 

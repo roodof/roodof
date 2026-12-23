@@ -14,11 +14,13 @@ import pler
 from pler.dashboard import project_view
 from pler.usage import scan,claude_code,codex,pricing,plans
 from pler.usage.records import total
+from test_logs import stored_text
 
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('pler_compatibility_gate',ROOT/'tools/check_compatibility.py')
 gate=importlib.util.module_from_spec(spec);spec.loader.exec_module(gate)
-REVIEW=date.fromisoformat(gate.read_registry()['price_review']['reviewed_at'])
+PRICES,READERS=(date.fromisoformat(gate.read_registry()[name]['reviewed_at']) for name in ('price_review','reader_review'))
+REVIEW=max(PRICES,READERS)  # the first day on which both reviews exist
 
 
 class CompatibilityGateTests(unittest.TestCase):
@@ -43,8 +45,9 @@ class CompatibilityGateTests(unittest.TestCase):
             with self.subTest(value=value),patch.object(pricing,'PRICES',changed):self.assertFalse(gate.check(self.data,as_of=REVIEW)['ok'])
 
     def test_expired_future_and_untrusted_reviews_block_the_release(self):
-        self.assertIn('price_review_expired',gate.check(self.data,as_of=REVIEW+timedelta(days=31))['errors'])
-        self.assertIn('price_review_expired',gate.check(self.data,as_of=REVIEW-timedelta(days=1))['errors'])
+        for reason,reviewed,days in (('price_review_expired',PRICES,31),('reader_review_expired',READERS,91)):
+            for as_of in (reviewed+timedelta(days=days),reviewed-timedelta(days=1)):
+                with self.subTest(reason=reason,as_of=as_of):self.assertIn(reason,gate.check(self.data,as_of=as_of)['errors'])
         changed=copy.deepcopy(self.data);changed['price_review']['sources'].append('https://untrusted.invalid/prices')
         self.assertIn('untrusted_price_source',gate.check(changed,as_of=REVIEW)['errors'])
         changed=copy.deepcopy(self.data);changed['price_review']['sources'].append('https://name:secret@developers.openai.com/prices')
@@ -106,6 +109,7 @@ class CompatibilityRecordTests(unittest.TestCase):
                     for artifact in cache.iterdir():
                         if artifact.is_file():
                             saved=artifact.read_bytes()
+                            if artifact.suffix=='.json':saved+=stored_text(artifact).encode('utf-8')
                             for text in (data['canary'],'private/path','invalid word!'):self.assertNotIn(text.encode(),saved)
 
 

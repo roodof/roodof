@@ -77,7 +77,8 @@ export function mountFirstUse({tr,settings,show,tour}) {
  later.addEventListener('click',()=>{finish();show('sessions',true);});
  reopen.addEventListener('click',()=>{open=true;update(data);visibility(true);});
  tourButton.addEventListener('click',async()=>{await sessions();tour()?.start(usageState.data);});
- document.addEventListener('pler-screen-change',()=>{if(open){open=false;visibility();}});
+ function leave(){if(open){open=false;visibility();}}
+ document.addEventListener('pler-screen-change',leave);
  function update(value){
   data=value;
   const busy=Boolean(usageState.loading||value?.state==='scanning'||!$('usage-progress').hidden);
@@ -119,5 +120,5 @@ export function mountFirstUse({tr,settings,show,tour}) {
   visibility();
  }
  visibility();update(typeof usageState==='undefined'?null:usageState.data);
- return {update};
+ return {update,leave};
 }

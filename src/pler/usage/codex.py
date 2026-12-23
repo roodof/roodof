@@ -226,7 +226,7 @@ def _project_lines(lines,projection,times=(),incomplete=False,mark=None):
     return rows
 
 
-def read(paths, cache=None, access=None, archive=None):
+def read(paths, cache=None, access=None, archive=None, replay=None, witness=None, places=None):
     """Reconcile logical sessions and response copies before publishing counts."""
     from .reconcile import codex_sessions
-    return codex_sessions(paths,cache,_rows,decoder()[0],access,archive)
+    return codex_sessions(paths,cache,_rows,decoder()[0],access,archive,replay,witness,places)

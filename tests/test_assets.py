@@ -34,7 +34,8 @@ class Page(unittest.TestCase):
             server.shutdown(); thread.join(3); server.server_close()
         self.addCleanup(stop)
         def get(path):
-            connection = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+            # Windows checks each of the files just copied when it is first opened; a busy machine took over 5 s.
+            connection = HTTPConnection('127.0.0.1', server.server_port, timeout=30)
             try:
                 connection.request('GET', path)
                 response = connection.getresponse()

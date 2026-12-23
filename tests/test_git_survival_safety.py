@@ -1,5 +1,4 @@
 """Bound Git traversal before materializing paths; accept only bounded, coherent saved counts."""
-from collections import Counter
 import io
 import json
 from pathlib import Path
@@ -46,7 +45,7 @@ class SavedCountSafetyTests(unittest.TestCase):
             def open(self, mode):return Stream(b' '*200 + b'{}')
         with patch.object(rules.Saved, '_path', return_value=Growing()), \
                 patch.object(rules.json, 'loads', side_effect=AssertionError('changing file parsed')):
-            self.assertEqual(rules.Saved().load(), {})
+            self.assertEqual(rules.Saved().load(), ({}, {}))
         self.assertEqual(requested, [3])
 
     def test_known_oversized_file_is_not_opened(self):
@@ -54,22 +53,29 @@ class SavedCountSafetyTests(unittest.TestCase):
             def stat(self):return SimpleNamespace(st_size=rules.Saved.MAX_SIZE + 1)
             def open(self, mode):raise AssertionError('oversize file opened')
         with patch.object(rules.Saved, '_path', return_value=Oversized()):
-            self.assertEqual(rules.Saved().load(), {})
+            self.assertEqual(rules.Saved().load(), ({}, {}))
 
     def test_saved_counts_reject_impossible_relations_and_invalid_roots(self):
-        key, other = 'a'*64, 'b'*64
-        good = dict(format=1, version=rules._version(), counts={key: [3, 2, 1, 0]})
+        key, other, change, another = 'a'*64, 'b'*64, 'c'*32, 'd'*32
+        good = dict(format=1, version=rules._version(), counts={key: [3, 2, 1, 0]}, changes={change: [2, 1, 1, 0]})
+        kept = {key: dict(added=3, kept=2, files=1, skipped=0)}, {change: dict(added=2, kept=1, files=1, skipped=0)}
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/rules.Saved.FILENAME
             for bad in ([1, 2, 1, 0], [0, 1, 0, 0], [1, True, 1, 0], [1, -1, 1, 0],
                         [1, 1, 1 << 53, 0], [1, 1, 1]):
-                value = dict(good, counts={key: good['counts'][key], other: bad})
+                value = dict(good, counts=dict(good['counts'], **{other: bad}), changes=dict(good['changes'], **{another: bad}))
                 path.write_text(json.dumps(value), 'utf-8')
-                self.assertEqual(rules.Saved(folder).load(), {key: dict(added=3, kept=2, files=1, skipped=0)})
-            for value in ([], None, 1, {'format': True, 'version': rules._version(), 'counts': {}},
-                          dict(good, counts=[]), dict(good, format=2)):
+                self.assertEqual(rules.Saved(folder).load(), kept)
+            # A commit's digest does not name a changed file, nor the other way round.
+            value = dict(good, counts=dict(good['counts'], **{another: [1, 1, 1, 0]}),
+                         changes=dict(good['changes'], **{other: [1, 1, 1, 0]}))
+            path.write_text(json.dumps(value), 'utf-8')
+            self.assertEqual(rules.Saved(folder).load(), kept)
+            for value in ([], None, 1, {'format': True, 'version': rules._version(), 'counts': {}, 'changes': {}},
+                          dict(good, counts=[]), dict(good, changes=[]), dict(good, format=2),
+                          {name: part for name, part in good.items() if name != 'changes'}):
                 path.write_text(json.dumps(value), 'utf-8')
-                self.assertEqual(rules.Saved(folder).load(), {})
+                self.assertEqual(rules.Saved(folder).load(), ({}, {}))
 
     def test_save_never_writes_a_body_beyond_its_read_limit(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -139,14 +145,14 @@ class TraversalSafetyTests(unittest.TestCase):
                 nonlocal instance
                 instance = self
                 self.store = SimpleNamespace(base='invented')
-                self.limited, self.spent = False, 0
+                self.limited, self.spent, self.changes = False, 0, {}
             def close(self):pass
             def commit(self, key):return ('tree', ['parent'])
             def changed(self, old, new):
                 for n in range(10000):
                     consumed.append(n)
                     yield (b'file.py',), None, 'blob'
-            def lines(self, key):return Counter({'VALUE = 1': 1})
+            def compare(self, old, new, now):return dict(added=1, kept=1, files=1, skipped=0)
             def find(self, tree, parts):return 'blob'
             def limit(self):
                 self.limited = True

@@ -1,4 +1,6 @@
-"""RSA/SHA-256 release verification using Windows CNG, never a remote trust key."""
+"""RSA/SHA-256 release verification using Windows CNG, never a remote trust key.
+
+Also the other questions only Windows can answer for the updater: leases, private folders and trusted issuers."""
 import base64
 import ctypes as c
 import hashlib
@@ -90,6 +92,66 @@ def private_directory(path):
         if descriptor:kernel.LocalFree(descriptor)
         if sid:kernel.LocalFree(c.cast(sid,c.c_void_p))
         if token:kernel.CloseHandle(token)
+
+
+class Certificate(c.Structure):  # CERT_CONTEXT
+    _fields_=[('encoding',c.c_ulong),('data',c.c_void_p),('length',c.c_ulong),('info',c.c_void_p),('store',c.c_void_p)]
+
+
+class ChainElement(c.Structure):  # CERT_CHAIN_ELEMENT; only its beginning is read
+    _fields_=[('size',c.c_ulong),('certificate',c.POINTER(Certificate))]
+
+
+class SimpleChain(c.Structure):  # CERT_SIMPLE_CHAIN; only its beginning is read
+    _fields_=[('size',c.c_ulong),('error',c.c_ulong),('info',c.c_ulong),('count',c.c_ulong),('elements',c.POINTER(c.POINTER(ChainElement)))]
+
+
+class Chain(c.Structure):  # CERT_CHAIN_CONTEXT; only its beginning is read
+    _fields_=[('size',c.c_ulong),('error',c.c_ulong),('info',c.c_ulong),('count',c.c_ulong),('chains',c.POINTER(c.POINTER(SimpleChain)))]
+
+
+class Usage(c.Structure):  # CTL_USAGE
+    _fields_=[('count',c.c_ulong),('names',c.POINTER(c.c_char_p))]
+
+
+class UsageMatch(c.Structure):  # CERT_USAGE_MATCH
+    _fields_=[('kind',c.c_ulong),('usage',Usage)]
+
+
+class ChainRequest(c.Structure):  # CERT_CHAIN_PARA up to its required usage
+    _fields_=[('size',c.c_ulong),('required',UsageMatch)]
+
+
+def trusted_issuers(certificate):
+    """The issuers through which Windows itself trusts this server certificate (DER), nearest first.
+
+    Windows holds back most roots of its trust program and fetches one when a certificate needs it. This question does
+    that, and leaves the root in the store. ValueError means that Windows does not trust the certificate either."""
+    if os.name!='nt':raise ValueError('Windows trust unavailable')
+    crypt=c.WinDLL('crypt32.dll')
+    crypt.CertCreateCertificateContext.argtypes=[c.c_ulong,c.c_char_p,c.c_ulong]
+    crypt.CertCreateCertificateContext.restype=c.POINTER(Certificate)
+    crypt.CertGetCertificateChain.argtypes=[c.c_void_p,c.POINTER(Certificate),c.c_void_p,c.c_void_p,c.POINTER(ChainRequest),
+                                            c.c_ulong,c.c_void_p,c.POINTER(c.POINTER(Chain))]
+    crypt.CertGetCertificateChain.restype=c.c_int
+    crypt.CertFreeCertificateChain.argtypes=[c.POINTER(Chain)];crypt.CertFreeCertificateChain.restype=None
+    crypt.CertFreeCertificateContext.argtypes=[c.POINTER(Certificate)];crypt.CertFreeCertificateContext.restype=c.c_int
+    leaf=crypt.CertCreateCertificateContext(1,certificate,len(certificate))
+    if not leaf:raise ValueError('invalid certificate')
+    found=c.POINTER(Chain)()
+    try:
+        server=(c.c_char_p*1)(b'1.3.6.1.5.5.7.3.1')  # only as a web server's certificate
+        request=ChainRequest(c.sizeof(ChainRequest),UsageMatch(0,Usage(1,server)))
+        if (not crypt.CertGetCertificateChain(None,leaf,None,None,c.byref(request),0,None,c.byref(found))
+                or found.contents.error or not found.contents.count):
+            raise ValueError('certificate not trusted by Windows')
+        chain=found.contents.chains[0].contents
+        issuers=[chain.elements[index].contents.certificate.contents for index in range(1,chain.count)]
+        if not issuers:raise ValueError('certificate without an issuer')
+        return [c.string_at(item.data,item.length) for item in issuers]
+    finally:
+        if found:crypt.CertFreeCertificateChain(found)
+        crypt.CertFreeCertificateContext(leaf)
 
 
 def verify(encoded,data,signature):

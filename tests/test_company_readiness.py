@@ -1,6 +1,8 @@
 """Reproduce professional trust failures using temporary, invented records only."""
+import base64
 import contextlib
 from datetime import datetime, timezone
+import hashlib
 import http.client
 import io
 import json
@@ -17,7 +19,7 @@ from pler.server import Server
 from pler.usage import claude_code, codex, main, scan
 from pler.usage.cache import FileCache
 from pler.usage.records import Session, total
-from test_logs import SECRET, USAGE, claude_reply, codex_rows, write_jsonl
+from test_logs import SECRET, USAGE, claude_reply, codex_rows, stored_text, swapped_rows, write_jsonl
 
 
 class OriginalLogRecoveryTests(unittest.TestCase):
@@ -36,27 +38,30 @@ class OriginalLogRecoveryTests(unittest.TestCase):
 
     def corrupt(self, edit):
         data = json.loads(self.cache.read_text('utf-8'))
-        edit(next(iter(data['files'].values())))
+        edit(next(iter(data['entries'].values())))
         self.cache.write_text(json.dumps(data), 'utf-8')
 
     def test_wrong_cache_shape_falls_back_to_original_and_rebuilds(self):
         first, _ = scan()
-        for rows in ('bad shape', [None], [{'payload': 'wrong'}]):
-            with self.subTest(rows=rows):
-                self.corrupt(lambda entry: entry.update(rows=rows))
+        good = json.loads(self.cache.read_text('utf-8'))['entries']
+        for damage in (dict(rows='bad shape'), dict(rows=[None]), dict(rows=[{'payload': 'wrong'}]), dict(packed='bad shape'),
+                       dict(packed=None), dict(size=1), dict(size='large'), dict(count=2)):
+            with self.subTest(damage=damage):
+                self.corrupt(lambda entry: entry.update(damage))
                 again, sources = scan()
                 self.assertEqual([s.as_dict() for s in again], [s.as_dict() for s in first])
                 self.assertEqual(sources['skipped'], [])
-                self.assertIsInstance(next(iter(json.loads(self.cache.read_text('utf-8'))['files'].values()))['rows'], list)
+                self.assertEqual(json.loads(self.cache.read_text('utf-8'))['entries'], good)
 
     def test_changed_cached_numbers_are_not_trusted_when_checksum_disagrees(self):
         scan()
-        def damage(entry):
-            next(row for row in entry['rows'] if row.get('type')=='token_usage_record')['payload']['usage']['output_tokens'] = 999999
-        self.corrupt(damage)
+        def damage(rows):
+            next(row for row in rows if row.get('type')=='token_usage_record')['payload']['usage']['output_tokens'] = 999999
+        self.corrupt(lambda entry: swapped_rows(entry, damage))
+        self.assertIn('999999', stored_text(self.cache, check=False))
         sessions, _ = scan()
         self.assertEqual(total(sessions[0].tokens), 2100)
-        self.assertNotIn('999999', self.cache.read_text('utf-8'))
+        self.assertNotIn('999999', stored_text(self.cache))
 
     def test_old_cache_without_checksum_is_rebuilt_from_original(self):
         scan()
@@ -79,7 +84,8 @@ class OriginalLogRecoveryTests(unittest.TestCase):
             second, cached_sources = scan()
         self.assertEqual([s.as_dict() for s in second], [s.as_dict() for s in first])
         self.assertEqual(cached_sources['skipped'], sources['skipped'])
-        stored = self.cache.read_text('utf-8')
+        stored = stored_text(self.cache)
+        self.assertIn('pler_incomplete_log', stored)
         self.assertNotIn(SECRET, stored)
         self.assertNotIn('unfinished', stored)
         public = project_view(second, cached_sources, days=0)
@@ -205,10 +211,16 @@ class RunningVersionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             def write(age):
-                for name in assets.REQUIRED:
-                    text = '%s-%s __SESSION_TOKEN__' % (age, name)
-                    if name == assets.PAGE: text += '<style>a{}</style><script>1</script></html>'
-                    if name.endswith('.css'): text += '\n:root{--loaded-%s:1}\n' % name[:-4]
+                texts = {name: '%s-%s __SESSION_TOKEN__' % (age, name) for name in assets.REQUIRED}
+                texts[assets.PAGE] += '<style>a{}</style><script>1</script>'
+                for name in assets.TYPES:
+                    if name.endswith('.css'): texts[name] += '\n:root{--loaded-%s:1}\n' % name[:-4]
+                    if name.endswith('.js'):
+                        # The build writes each script's digest into the page; a page without it counts as damaged.
+                        digest = base64.b64encode(hashlib.sha256(texts[name].encode('utf-8')).digest()).decode('ascii')
+                        texts[assets.PAGE] += '<script src="/%s" integrity="sha256-%s" defer></script>' % (name, digest)
+                texts[assets.PAGE] += '</html>'
+                for name, text in texts.items():
                     (root/name).write_text(text, 'utf-8')
             with patch('pler.assets.WEB', root):
                 write('old')

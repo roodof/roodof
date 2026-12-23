@@ -44,6 +44,12 @@ test('install is explicit, only posts an empty local action, and blocks closing 
   assert.equal(p.elements['usage-update-later'].disabled,true);assert.equal(p.elements['usage-update-progress'].hidden,false);
   let prevented=false;p.elements['usage-update-dialog'].events.cancel({preventDefault(){prevented=true;}});assert.equal(prevented,true);
 });
+test('a certificate problem names the clock and the installer, not the connection',async()=>{
+  for(const [lang,clock] of [['tr',/tarih ve saatini/],['en',/date and time/]]){
+    const p=page({lang,state:'error',initial:{error:'certificate'}});await settled();const told=p.elements['usage-update-status'].textContent;
+    assert.match(told,clock);assert.match(told,/roodof\.com/);assert.doesNotMatch(told,/ulaşılamadı|could not be reached/);
+  }
+});
 test('unsaved work blocks installation and keeps the user draft',async()=>{
   const p=page({state:'available',draft:'My unfinished work'});await settled();p.elements['usage-update-install'].events.click();await settled();
   assert.equal(p.posts.length,0);assert.match(p.elements['usage-update-status'].textContent,/unsaved/);assert.equal(p.context.workState.createDraft,'My unfinished work');

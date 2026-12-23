@@ -19,7 +19,7 @@ REGISTRY=ROOT/'docs/compatibility.json'
 CORE=('usage/accounting.py','usage/records.py','usage/codex.py','usage/claude_code.py','usage/reconcile.py',
       'usage/period_usage.py','usage/archive.py','usage/cache.py','usage/input_limits.py','usage/edit_paths.py',
       'usage/checks.py','usage/projects.py','usage/zstd.py','usage/unzstd.py','usage/xxh64.py',
-      'usage/pricing.py','usage/plans.py')
+      'usage/pricing.py','usage/plans.py','usage/packed.py','usage/incremental.py')
 HOSTS={'developers.openai.com','platform.openai.com','learn.chatgpt.com','platform.claude.com','claude.com','support.claude.com'}
 MAX_PRICE_AGE_DAYS=30
 

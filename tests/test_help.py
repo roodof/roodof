@@ -19,6 +19,7 @@ class OfflineHelpTests(unittest.TestCase):
             self.assertIn('pler archive off',page)
             self.assertIn('pler archive on',page)
             self.assertIn('pler archive clear',page)
+            self.assertIn('metadata-archive-v2.json',page)
             self.assertIn('metadata-archive.json',page)
             self.assertNotIn('__PLER_VERSION__',page)
             self.assertNotIn('<script',page)

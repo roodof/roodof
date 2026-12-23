@@ -32,7 +32,7 @@ def checkpoint():
 def scoped(function):
     @wraps(function)
     def run(*args,**kwargs):
-        token=_CURRENT.set(dict(rows=0,metadata=0,files=0,directories=0,source_bytes=0,expanded_bytes=0))
+        token=_CURRENT.set(dict(rows=0,metadata=0,files=0,directories=0,source_bytes=0,expanded_bytes=0,exhausted=False))
         try:return function(*args,**kwargs)
         finally:_CURRENT.reset(token)
     return run
@@ -44,8 +44,32 @@ def count(kind,amount,maximum):
     if budget is not None:
         if budget[kind]+amount>maximum:
             budget[kind]=maximum
-            raise ReadLimitExceeded()
+            _refuse(budget)
         budget[kind]+=amount
+
+
+def _refuse(budget):
+    """The scan as a whole is full, so which logs are left out depends on all the others."""
+    budget['exhausted']=True
+    raise ReadLimitExceeded()
+
+
+def begin(rows=0,metadata=0):
+    """Start a merge after others were charged with this much, among them the logs that it leaves out."""
+    budget=_CURRENT.get()
+    if budget is not None:
+        budget.update(rows=rows,metadata=metadata,exhausted=rows>=MAX_SCAN_ROWS or metadata>=MAX_SCAN_METADATA)
+
+
+def charged():
+    budget=_CURRENT.get()
+    return (0,0) if budget is None else (budget['rows'],budget['metadata'])
+
+
+def exhausted():
+    """Whether a limit of the whole scan, not of one file, was reached since begin()."""
+    budget=_CURRENT.get()
+    return budget is not None and budget['exhausted']
 
 
 # json.dumps with non-default options builds a new encoder per call; one shared encoder measures the same
@@ -61,7 +85,7 @@ def admit(rows):
     """Charge cached, archived and newly read projections exactly once before reconciliation."""
     budget=_CURRENT.get()
     if budget is None:return
-    if budget['rows']+len(rows)>MAX_SCAN_ROWS:raise ReadLimitExceeded()
+    if budget['rows']+len(rows)>MAX_SCAN_ROWS:_refuse(budget)
     remaining=MAX_SCAN_METADATA-budget['metadata']
     size=0
     for index in range(0,len(rows),256):
@@ -69,7 +93,7 @@ def admit(rows):
         part=rows[index:index+256]
         # One bounded batch encoding avoids reintroducing per-entry warm-cache serialization.
         size+=len(json.dumps(part,ensure_ascii=True,separators=(',',':'),allow_nan=False).encode('ascii'))-2-max(0,len(part)-1)
-        if size>remaining:raise ReadLimitExceeded()
+        if size>remaining:_refuse(budget)
     budget['rows']+=len(rows);budget['metadata']+=size
 
 
@@ -77,7 +101,7 @@ def available():
     checkpoint()
     budget=_CURRENT.get()
     if budget is not None and (budget['rows']>=MAX_SCAN_ROWS or budget['metadata']>=MAX_SCAN_METADATA):
-        raise ReadLimitExceeded()
+        _refuse(budget)
 
 
 def chunks(stream,maximum=MAX_SOURCE_BYTES):
@@ -99,7 +123,7 @@ class Source:
         budget=_CURRENT.get()
         if budget is not None:
             remaining=MAX_SCAN_SOURCE_BYTES-budget['source_bytes']
-            if remaining<=0:raise ReadLimitExceeded()
+            if remaining<=0:_refuse(budget)
             size=min(size,remaining+1)
         data=self.stream.read(size)
         count('source_bytes',len(data),MAX_SCAN_SOURCE_BYTES)
@@ -155,5 +179,6 @@ class Projection:
         row_limit=min(MAX_FILE_ROWS,MAX_SCAN_ROWS-budget['rows']) if budget is not None else MAX_FILE_ROWS
         byte_limit=min(MAX_FILE_METADATA,MAX_SCAN_METADATA-budget['metadata']) if budget is not None else MAX_FILE_METADATA
         if len(self.rows)>=row_limit or self.bytes+size>byte_limit:
+            if budget is not None and len(self.rows)<MAX_FILE_ROWS and self.bytes+size<=MAX_FILE_METADATA:_refuse(budget)
             raise ReadLimitExceeded()
         self.rows.append(row);self.bytes+=size

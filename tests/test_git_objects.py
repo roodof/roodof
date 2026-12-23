@@ -202,7 +202,7 @@ class OnBranchTests(unittest.TestCase):
             self.assertEqual(self.answer(), self.expected(**{self.amended: None, self.side: None}))
             once = len(calls)
             self.answer()
-            self.assertEqual(len(calls), 2 * once)
+            self.assertEqual(calls[once:], [self.first])  # only what is missing is looked for again
             self.store.loose(self.first)  # the missing object arrives
             value = self.answer()
             self.assertEqual(value, self.expected())

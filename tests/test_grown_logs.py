@@ -163,7 +163,7 @@ class GrownLogTests(unittest.TestCase):
         scan()
         stored = self.temp / 'cache' / 'claude.json'
         value = json.loads(stored.read_text('utf-8'))
-        entry = value['files'][str(source)]
+        entry = value['entries'][str(source)]
         for broken in (dict(entry['resume'], state=dict(malformed='no', asked=[])),
                        dict(entry['resume'], state=dict(malformed=True, asked=[])),
                        dict(entry['resume'], size='large')):
@@ -177,7 +177,7 @@ class GrownLogTests(unittest.TestCase):
                 self.assertEqual(sessions, self.full())
                 self.env(self.temp / 'cache')
                 value = json.loads(stored.read_text('utf-8'))
-                entry = value['files'][str(source)]
+                entry = value['entries'][str(source)]
 
     def test_compressed_rollouts_are_never_continued(self):
         first, _ = codex_parts()

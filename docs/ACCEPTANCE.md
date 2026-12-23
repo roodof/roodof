@@ -62,10 +62,15 @@ The real Windows window is checked separately with throwaway packages from `tool
 | Uninstall/remove | Executables and optional integration are removed as documented; user logs are untouched; retained cache/backup policy is stated |
 | Rebuildable cache reset | `pler cache reset` removes only the known reader caches; retained history, preferences, quota samples and demo data remain intact |
 | Retention pause and resume | Pausing retention stops archive use/new retention without erasing saved history; an in-flight scan cannot save after the preference changed; enabling restores eligible archive coverage |
+| Refresh while an agent works | Only the changed logs and those that share records with them are read again; the totals equal those of a new start on the same logs |
+| Full history store | With the store at its limit, every log that is in place is still counted; copies of such logs make room before the history of deleted logs |
+| Program ended by force | The next start shows the same totals, including those of a log that was deleted shortly before |
 | Offline installed help | English/Turkish help and the exact accounting contract open from the installed artifact without a checkout or external request; displayed version matches that artifact |
 | Signature and artifact hash | The final artifact hash and approved publisher signature verify on the target machine; unsigned candidates remain labelled unsigned |
 
 A venv on a developer's computer is a useful package check, not a clean Windows/macOS/Linux or Python-free test. Disconnecting the network during the clean-machine test is useful when checking that the artifact does not download a missing runtime. Do not disable endpoint protection or bypass a browser/OS trust warning as a test shortcut.
+
+On a new Windows, check for updates in the app before anything else is downloaded there, and note the root certificates it holds (`Cert:\LocalMachine\Root`). Windows adds a root when another program needs it, so a later check can pass although the first one fails. Release 0.9.35 failed this way.
 
 ## Browser and accessibility matrix
 

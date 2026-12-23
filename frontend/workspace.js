@@ -98,7 +98,8 @@ function openChartSessions(patch){
 }
 function show(name,focus=false) {
   if(!Object.hasOwn(pages,name))name='sessions';
-  if(current===name){if(focus){h1.tabIndex=-1;h1.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}return;}
+  if(current===name){firstUse?.leave(); // The setup panel can cover the screen that is already selected.
+    if(focus){h1.tabIndex=-1;h1.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}return;}
   const first=current===null;current=name;
   if($('notice').dataset.kind==='success')notice('');
   if(name!=='sessions'&&$('usage-session-dialog').open)$('usage-session-dialog').close();

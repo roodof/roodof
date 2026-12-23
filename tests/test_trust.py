@@ -22,7 +22,7 @@ from unittest import mock
 
 from pler import cli, __version__
 from pler.server import Server
-from test_logs import SECRET, USAGE, claude_reply, codex_rows, stored_zstd, write_jsonl
+from test_logs import SECRET, USAGE, claude_reply, codex_rows, stored_text, stored_zstd, write_jsonl
 
 SOURCE = Path(__file__).resolve().parent.parent / 'src' / 'pler'
 FORBIDDEN = {'socket', 'ssl', 'subprocess', 'multiprocessing', 'asyncio', 'ctypes', 'urllib.request', 'http.client',
@@ -216,7 +216,9 @@ class RunTests(unittest.TestCase):
             server.server_close()
         self.assertTrue(self.connections)
         self.assertEqual({address[0] for address in self.connections}, {'127.0.0.1'})
-        self.assertNotIn(SECRET, (self.temp / 'cache' / 'codex.json').read_text(encoding='utf-8'))
+        stored = stored_text(self.temp / 'cache' / 'codex.json')
+        self.assertIn('token_usage_record', stored)
+        self.assertNotIn(SECRET, stored)
 
     def test_the_terminal_report_reads_the_same_logs_without_reaching_out(self):
         output = io.StringIO()

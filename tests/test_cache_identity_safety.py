@@ -108,6 +108,6 @@ class CacheIdentitySafetyTests(unittest.TestCase):
         self.seed()
         path=FileCache('identity','v1').path
         value=json.loads(path.read_text('utf-8'))
-        del value['files'][str(self.source)]['file']
+        del value['entries'][str(self.source)]['file']
         path.write_text(json.dumps(value),'utf-8')
         self.assertIsNone(FileCache('identity','v1').get(self.source))

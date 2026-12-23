@@ -27,11 +27,11 @@ Claude Code ve Codex'in ne kullandığını, bilgisayarındaki kendi kayıtları
 
 ## Windows'ta başlarken
 
-**0.9.35 · Windows erken beta** · Roodof açılışta betiklerin bütünlüğünü ve güncelleme düğmesinin çalıştığını doğrular. Bir bileşen bozuksa adını ve yeniden deneme seçeneğini gösterir. Aynı Windows kurulumunu tekrar açtığında mevcut pencere öne gelir.
+**0.9.36 · Windows erken beta** · Ajan çalışırken yenileme hafif kalır. 525 kayıtlık uydurma bir geçmişte yeni bir yanıt 25 saniye yerine 2 saniyede görünür. Saklanan geçmişin sıkıştırılır ve iki katı kayda yer vardır; dolan depo artık verini gizlemez. Güncelleme, yeni kurulmuş Windows'ta ve yavaş bağlantıda da çalışır.
 
-> **Roodof kullanıyorsan** 0.9.35 güncellemesini **Ayarlar → Genel → Güncellemeler** bölümünden kontrol et. Git geçmişi incelenirken kullanım ve hesap kotaları açılır.
+> **Roodof kullanıyorsan** 0.9.36 güncellemesini **Ayarlar → Genel → Güncellemeler** bölümünden kontrol et. Geçmişin ve tercihlerin korunur. Önceki sürümler güncelleme hizmetine ulaşamayabilir, indirmeyi iki dakika sonra kesebilir veya hiç veri göstermeyebilir. Böyle olursa Roodof'u kapat ve aşağıdaki kurulum dosyasını bir kez çalıştır; programı yeniler, geçmişine dokunmaz.
 
-1. **[Roodof-Setup-0.9.35.exe](https://roodof.com/downloads/Roodof-Setup-0.9.35.exe)** dosyasını indir. Yalnız senin kullanıcı hesabına kurulur: yönetici izni ve ayrı Python kurulumu gerekmez.
+1. **[Roodof-Setup-0.9.36.exe](https://roodof.com/downloads/Roodof-Setup-0.9.36.exe)** dosyasını indir. Yalnız senin kullanıcı hesabına kurulur: yönetici izni ve ayrı Python kurulumu gerekmez.
 2. Kurulum dosyası henüz kod imzalı değil, bu yüzden Windows SmartScreen uyarı gösterebilir. İndirmeye güveniyorsan **Ek bilgi → Yine de çalıştır** seç. Dosya boyutları ve SHA-256 değerleri [roodof.com](https://roodof.com/tr/) sayfasında.
 3. Roodof'u Başlat'tan veya masaüstü kısayolundan aç ve **Oturumlarını gör** seç. Bir şey görünmezse filtreleri genişlet ya da **Kayıt klasörü ekle** ile başka bir klasör seç (örneğin çalışan bir WSL dağıtımı).
 
@@ -59,9 +59,9 @@ Proje, model veya oturum koduyla ara. Son etkinliğe, başlangıca, tokena ya da
 
 ### Hesap kotaları
 
-![0.9.33 demosunda kalan kota, yenilenme saati ve son ölçüm](docs/screenshots/limits-033-tr.png)
+![Örnek veriyle kalan kota, yenilenme saati ve son ölçüm](docs/screenshots/account-limits-tr.jpg)
 
-0.9.33’te çubuklar **kalan kotayı** gösterir. Her kartta yenilenme saatini ve son ölçüm zamanını görebilirsin. Tahmini dolum saati geçerse yalnızca tahmin kalkar. Kota yenilendiğinde veya ölçüm eskidiğinde Roodof yeni veri bekler.
+Çubuklar **kalan kotayı** gösterir. Her kartta yenilenme saatini ve son ölçüm zamanını görebilirsin. Tahmini dolum saati geçerse yalnızca tahmin kalkar. Kota yenilendiğinde veya ölçüm eskidiğinde Roodof yeni veri bekler.
 
 Bir kez kontrol etmek için **Kayıtları yenile**, uygulama açıkken takip etmek için **Yeni ölçümleri izle** seçeneğini kullan. Codex kota değerlerini yerel kayıtlara yazar. Hiç ölçüm yoksa kart nedenini gösterir. Claude Code için kartta gösterilen, kendi kurulumuna ait komutu terminalde bir kez çalıştır (Windows paketinde `Roodof.cmd statusline --install`). Kotalar hesap genelidir, ekran filtrelerinden etkilenmez. Token tüketimi tek başına kalan kotayı göstermez. Fiyat karşılaştırmasını **Planlar ve token dağılımı** altında bulabilirsin.
 

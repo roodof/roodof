@@ -12,7 +12,8 @@ from pler.usage import claude_code, codex, scan, unzstd, xxh64, zstd
 from pler.usage.cache import FileCache, version
 from pler.usage.records import total,timestamp
 from pler.usage.projects import ProjectRoots
-from test_logs import SECRET, USAGE, ZSTD_FILES, ZSTD_SAMPLES, claude_reply, codex_rows, stored_zstd, write_jsonl
+from test_logs import (SECRET, USAGE, ZSTD_FILES, ZSTD_SAMPLES, claude_reply, codex_rows, stored_text, stored_zstd,
+                       swapped_rows, write_jsonl)
 
 
 class ArchiveIntegrityTests(unittest.TestCase):
@@ -119,7 +120,8 @@ class ClaudeCacheTests(unittest.TestCase):
         self.assertIsNotNone(timestamp(sources.pop('observed_at')))
         self.assertIsNotNone(timestamp(again.pop('observed_at')))
         self.assertEqual(sources,again)
-        stored=(self.root/'cache/claude.json').read_text('utf-8')
+        stored=stored_text(self.root/'cache/claude.json')
+        self.assertIn('"Bash"',stored)
         for private in (SECRET,'command','"text"'):
             self.assertNotIn(private,stored)
         self.assertEqual((first[0].prompts,first[0].tools),(1,{'Bash':1}))
@@ -170,8 +172,8 @@ class ClaudeCacheTests(unittest.TestCase):
         scan()
         target=self.root/'cache/claude.json'
         value=json.loads(target.read_text('utf-8'))
-        rows=next(iter(value['files'].values()))['rows']
-        next(row for row in rows if row['type']=='assistant')['message']['usage']['output_tokens']=999999
+        def damage(rows): next(row for row in rows if row['type']=='assistant')['message']['usage']['output_tokens']=999999
+        swapped_rows(next(iter(value['entries'].values())),damage)
         target.write_text(json.dumps(value),'utf-8')
         sessions,_=scan()
         self.assertEqual(total(sessions[0].tokens),1260)

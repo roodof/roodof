@@ -1,6 +1,7 @@
 """Local agent logs -> one session shape. Synthetic logs only: no real transcript is read or copied here.
 
 fixtures/zstd was made with the reference zstd program 1.5.2 from the samples defined below."""
+import base64
 import contextlib
 from datetime import datetime, timedelta, timezone
 import io
@@ -11,9 +12,10 @@ import shutil
 import tempfile
 import unittest
 from unittest import mock
+import zlib
 
 from pler.usage import claude_code, codex, main, render, scan
-from pler.usage import unzstd, zstd as zstd_module
+from pler.usage import packed, unzstd, zstd as zstd_module
 from pler.usage.records import total
 from pler.usage.summary import quota_burn, summarize
 
@@ -23,6 +25,23 @@ SECRET = 'SECRET-PROMPT-TEXT'
 def write_jsonl(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(''.join(json.dumps(row) + '\n' for row in rows), encoding='utf-8')
+
+
+def stored_text(path, check=True):
+    """Everything a stored cache or archive says: its own text, and the rows that it holds compressed. A privacy
+    check that looked at the file alone could not find anything in those rows."""
+    text = Path(path).read_text(encoding='utf-8')
+    value = json.loads(text)
+    entries = (value.get('files') or value.get('entries') or {}) if isinstance(value, dict) else {}
+    read = packed.unpack if check else lambda entry: zlib.decompress(base64.b64decode(entry['packed']))
+    return text + ''.join(read(entry).decode('utf-8') for entry in entries.values() if 'packed' in entry)
+
+
+def swapped_rows(entry, change):
+    """A stored entry whose rows were changed after they were written: the recorded checksum is still the old one."""
+    rows = packed.unpacked(entry)
+    changed = change(rows)
+    entry.update(packed.pack(rows if changed is None else changed), checksum=entry['checksum'])
 
 
 def claude_reply(session, message_id, request, usage, blocks, at, **extra):
@@ -175,7 +194,8 @@ class CodexTests(unittest.TestCase):
             with mock.patch.object(codex, '_rows', side_effect=AssertionError('read again')):
                 (second,), _ = scan()
             self.assertEqual(second.as_dict(), first.as_dict())
-            stored = (self.temp / 'cache' / 'codex.json').read_text('utf-8')
+            stored = stored_text(self.temp / 'cache' / 'codex.json')
+            self.assertIn('token_usage_record', stored)
             self.assertNotIn(SECRET, stored)
             self.assertNotIn('base_instructions', stored)
             write_jsonl(rollout, codex_rows() + [dict(timestamp='2026-10-21T16:00:00Z', type='event_msg',
@@ -204,16 +224,19 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual([w['used_percent'] for w in summary['quota']['latest']], [5.0, 42.5])
         self.assertEqual(summary['claude_limit_events'], {'rejected': 1})
         self.assertEqual(summary['model_calls'], 0)
-        text = render(summary, dict(sources, days=0), lang='tr')
+        # An installed copy names its own command by full path, a source tree the general one.
+        with mock.patch('pler.statusline.setup_command', return_value=None):
+            text = render(summary, dict(sources, days=0), lang='tr')
         for expected in ('Bütün kayıtlar', 'Toplam: 3,4 bin token', '%77 kadarı önbellekten', 'önbellek dışı: 760 token',
                          'Claude Code', 'Codex', 'plan: plus', '5 saatlik kota: %5 dolu', 'haftalık kota: %42,5 dolu',
                          'kota sınırına 1 kez', 'model çağrısı yok', 'pler statusline --install'):
             self.assertIn(expected, text)
-        text = render(summary, dict(sources, days=0))
+        with mock.patch('pler.statusline.setup_command', return_value=dict(command='/invented/bin/roodof statusline --install')):
+            text = render(summary, dict(sources, days=0))
         for expected in ('All records', 'Total: 3.4 thousand tokens', '77% of it is context read again from the cache',
                          'outside the cache: 760 tokens', 'plan: plus', '5-hour quota: 5% used', 'weekly quota: 42.5% used',
                          'hit its quota limit 1 time.', '1 session ·', '2 sessions', 'Read: 1 Claude Code file, 1 Codex file.',
-                         'no model calls', 'pler statusline --install'):
+                         'no model calls', 'once: /invented/bin/roodof statusline --install'):
             self.assertIn(expected, text)
         self.assertNotIn('ı', text)  # no Turkish left in the English report
 

@@ -1,5 +1,6 @@
 """Invented signed releases only; never use owner keys, real agent data or a live service."""
 import base64
+import contextlib
 import copy
 from datetime import datetime,timedelta,timezone
 import hashlib
@@ -13,7 +14,8 @@ import stat
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock,patch
+from urllib.error import HTTPError,URLError
 import zipfile
 
 from pler import updates as u,update_crypto
@@ -22,6 +24,14 @@ from pler.server import Server
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('update_signing_tools',ROOT/'tools/update_release.py')
 signer=importlib.util.module_from_spec(spec);spec.loader.exec_module(signer)
+# Self-signed for invented.example. The matching private key was not kept.
+SELF_SIGNED=base64.b64decode(
+    'MIIBojCCAUigAwIBAgIUIwNgjYU11I8A1A4s/x1MdKpWjokwCgYIKoZIzj0EAwIwGzEZMBcGA1UEAwwQaW52ZW50ZWQuZXhhbXBsZTAgFw0yNj'
+    'EyMjIxNjM1MjdaGA8yMTI2MTEyODE2MzUyN1owGzEZMBcGA1UEAwwQaW52ZW50ZWQuZXhhbXBsZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IA'
+    'BDGn79nDQtDo1VE7guNV2PMul56C1uUMEgMA7osiOg7Cv/8yt6uqqDqSdzTlbag/naQHs6NDT7/cJtzcY8C1UVWjaDBmMB0GA1UdDgQWBBQ67I'
+    'UQQkZ/Z+8auvR+kUFQ2McpfTAfBgNVHSMEGDAWgBQ67IUQQkZ/Z+8auvR+kUFQ2McpfTAPBgNVHRMBAf8EBTADAQH/MBMGA1UdJQQMMAoGCCsG'
+    'AQUFBwMBMAoGCCqGSM49BAMCA0gAMEUCIDV0cwHG/FEgwDmFGutIEKTtAtfTkFd3MP7sM+s6jxwlAiEA+EX7uoW01ph3WOrUpSWy67UrvywkFZ'
+    'tv2aZyQp2iJ1Y=')
 
 
 def payload(release='0.2.32'):
@@ -242,6 +252,92 @@ class PortableScopeTests(unittest.TestCase):
                 with self.assertRaises(u.UpdateError) as error:
                     u.fetch(u.ORIGIN+'/fixture',4 if case=='oversized' else 8,expected=6 if case=='short' else None,cancel=cancel)
                 self.assertEqual(error.exception.code,{'oversized':'package_size','short':'package_size','encoded':'network','cancelled':'cancelled'}[case])
+
+    def test_a_slow_line_may_finish_and_a_crawling_one_ends(self):
+        size=64*1024*1024
+        for speed,ends in ((128*1024,None),(40*1024,'network')):  # 128 KB/s needs over eight minutes, once cut at two
+            clock=[0.0]
+            class Response:
+                status=200;headers={};left=size
+                def __enter__(self):return self
+                def __exit__(self,*args):pass
+                def read(self,count):
+                    count=min(count,self.left);self.left-=count;clock[0]+=count/speed;return bytes(count)
+            sink=Mock()
+            with self.subTest(speed=speed),patch.object(u,'respond',return_value=Response()),patch.object(u.time,'monotonic',side_effect=lambda:clock[0]):
+                if ends is None:self.assertEqual(len(u.fetch(u.ORIGIN+'/fixture',size,destination=sink,expected=size)),64)
+                else:
+                    with self.assertRaises(u.UpdateError) as error:u.fetch(u.ORIGIN+'/fixture',size,destination=sink,expected=size)
+                    self.assertEqual(error.exception.code,ends)
+
+    @contextlib.contextmanager
+    def connection(self,*answers,issuers=None,unreadable=None):
+        """Every request in turn gets one of `answers`: an OpenSSL verification code, an error, or None for success."""
+        import ssl
+        contexts=[];opened=[]
+        class Response(io.BytesIO):status=200;headers={}
+        def answer(request,timeout):
+            code=answers[len(opened)];opened.append(request.full_url)
+            if code is None:return Response(b'signed')
+            if isinstance(code,Exception):raise code
+            error=ssl.SSLCertVerificationError(1,'refused');error.verify_code=code
+            raise URLError(error)
+        with patch('urllib.request.HTTPSHandler',side_effect=lambda context:contexts.append(context)), \
+             patch('urllib.request.build_opener',return_value=Mock(open=answer)), \
+             patch('ssl.create_default_context',side_effect=lambda:ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)), \
+             patch('ssl.get_server_certificate',return_value=ssl.DER_cert_to_PEM_cert(b'seen'),side_effect=unreadable) as seen, \
+             patch.object(update_crypto,'trusted_issuers',side_effect=issuers) as asked:
+            yield contexts,opened,seen,asked
+
+    @unittest.skipUnless(os.name=='nt','Windows trust')
+    def test_a_missing_root_is_named_by_windows_and_the_whole_check_is_repeated(self):
+        import ssl
+        for code in (19,20):
+            with self.subTest(code=code),self.connection(code,None,issuers=[[SELF_SIGNED]]) as (contexts,opened,seen,asked):
+                self.assertEqual(u.fetch(u.ORIGIN+u.FEED,100),b'signed')
+                self.assertEqual(opened,[u.ORIGIN+u.FEED]*2)
+                seen.assert_called_once_with(('roodof.com',443),timeout=15);asked.assert_called_once_with(b'seen')
+                self.assertEqual([context.get_ca_certs(True) for context in contexts],[[],[SELF_SIGNED]])
+                for context in contexts:
+                    self.assertTrue(context.check_hostname);self.assertEqual(context.verify_mode,ssl.CERT_REQUIRED)
+                    self.assertEqual(context.minimum_version,ssl.TLSVersion.TLSv1_2)
+
+    def test_every_other_certificate_problem_ends_the_attempt(self):
+        # 10 expired, 18 self-signed, 23 revoked, 62 another name: Windows is not even asked.
+        for code in (10,18,23,62):
+            with self.subTest(code=code),self.connection(code) as (contexts,opened,seen,asked),self.assertRaises(u.UpdateError) as error:
+                u.fetch(u.ORIGIN+u.FEED,100)
+            self.assertEqual(error.exception.code,'certificate');self.assertEqual(len(opened),1);seen.assert_not_called();asked.assert_not_called()
+
+    @unittest.skipUnless(os.name=='nt','Windows trust')
+    def test_windows_or_the_second_check_can_still_refuse(self):
+        for answers,issuers,requests in (((20,),ValueError('certificate not trusted by Windows'),1),((20,62),[[SELF_SIGNED]],2),((20,20),[[SELF_SIGNED]],2)):
+            with self.subTest(answers=answers),self.connection(*answers,issuers=issuers) as (contexts,opened,seen,asked),self.assertRaises(u.UpdateError) as error:
+                u.fetch(u.ORIGIN+u.FEED,100)
+            self.assertEqual(error.exception.code,'certificate');self.assertEqual(len(opened),requests);asked.assert_called_once()
+
+    @unittest.skipUnless(os.name=='nt','Windows trust')
+    def test_the_message_follows_what_failed_after_a_missing_root(self):
+        # A network that only allows a proxy: the certificate cannot be read, and the connection is not the problem.
+        with self.connection(20,unreadable=TimeoutError()) as (contexts,opened,seen,asked),self.assertRaises(u.UpdateError) as error:
+            u.fetch(u.ORIGIN+u.FEED,100)
+        self.assertEqual(error.exception.code,'certificate');asked.assert_not_called();self.assertEqual(len(opened),1)
+        # The certificate was accepted, then the service answered with an error.
+        busy=HTTPError(u.ORIGIN+u.FEED,503,'busy',{},None)
+        with self.connection(20,busy,issuers=[[SELF_SIGNED]]),self.assertRaises(u.UpdateError) as error:u.fetch(u.ORIGIN+u.FEED,100)
+        self.assertEqual(error.exception.code,'network')
+
+    @unittest.skipUnless(os.name=='nt','Windows trust')
+    def test_windows_itself_refuses_what_no_trusted_root_issued(self):
+        import ssl
+        for name,certificate in (('no certificate',b'not a certificate'),('empty',b''),('self-signed',SELF_SIGNED)):
+            with self.subTest(name=name),self.assertRaises(ValueError):update_crypto.trusted_issuers(certificate)
+        # A root itself has no issuer to name, also when Windows trusts it.
+        held=ssl.create_default_context()
+        roots=[raw for item,raw in zip(held.get_ca_certs(),held.get_ca_certs(True)) if item['subject']==item['issuer']]
+        self.assertTrue(roots)
+        for root in roots[:5]:
+            with self.assertRaises(ValueError):update_crypto.trusted_issuers(root)
 
     @unittest.skipUnless(os.name=='nt','Windows protected staging ACL')
     def test_staging_directory_has_a_protected_dacl_before_private_backup_is_written(self):

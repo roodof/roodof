@@ -31,6 +31,7 @@ COMPATIBILITY=dict(updater=2,schema=2,work=3,backup=1)
 MAX_PACKAGE=256*1024*1024
 MAX_EXPANDED=768*1024*1024
 MAX_FEED=32768
+MISSING_ROOT={19,20}  # OpenSSL: the chain is complete up to a root, sent or not, that this system does not hold
 BUSY={'checking','downloading','preparing','backing_up','restarting','activating'}
 
 
@@ -114,25 +115,53 @@ def verified(raw,keys,origin=ORIGIN,now=None):
     return validate_payload(e['payload'],origin,now)
 
 
-def fetch(url,limit,destination=None,expected=None,progress=None,cancel=None):
-    """Bounded HTTPS, system trust, no redirects or caller-supplied headers/credentials."""
+def connect(url,issuers=()):
+    """One HTTPS request. Chain, name and dates are always checked against the roots of this system and `issuers`."""
     import ssl
     from urllib.request import build_opener,HTTPSHandler,HTTPRedirectHandler,Request
-    if urlsplit(url).scheme!='https':raise UpdateError('network')
     class NoRedirect(HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs):raise UpdateError('network')
     context=ssl.create_default_context();context.minimum_version=ssl.TLSVersion.TLSv1_2
+    for issuer in issuers:context.load_verify_locations(cadata=issuer)
     opener=build_opener(HTTPSHandler(context=context),NoRedirect())
-    started=time.monotonic();result=bytearray();written=0;digest=hashlib.sha256()
+    return opener.open(Request(url,headers={'User-Agent':'PLER-update/1','Accept-Encoding':'identity'}),timeout=15)
+
+
+def respond(url):
+    """Connect, also on a new computer that does not hold the server's root certificate yet.
+
+    Windows fetches most roots only when a program asks it to judge a certificate. Python reads the store without
+    asking, so it can refuse a server that Windows trusts. Only for that missing issuer, Windows is asked, and the
+    whole check is repeated with the issuers it names. Any other certificate problem ends the attempt."""
+    import ssl
+    try:return connect(url)
+    except URLError as error:
+        if not isinstance(error.reason,ssl.SSLCertVerificationError):raise
+        if os.name!='nt' or error.reason.verify_code not in MISSING_ROOT:raise UpdateError('certificate')
+    server=urlsplit(url)
     try:
-        with opener.open(Request(url,headers={'User-Agent':'PLER-update/1','Accept-Encoding':'identity'}),timeout=15) as response:
+        # Reading the certificate sends no request. It proves nothing until Windows and the second check accept it.
+        seen=ssl.PEM_cert_to_DER_cert(ssl.get_server_certificate((server.hostname,server.port or 443),timeout=15))
+        return connect(url,update_crypto.trusted_issuers(seen))
+    except HTTPError:raise  # The certificate was accepted; only the answer was not.
+    except (OSError,ValueError):raise UpdateError('certificate')
+
+
+def fetch(url,limit,destination=None,expected=None,progress=None,cancel=None):
+    """Bounded HTTPS, system trust, no redirects or caller-supplied headers/credentials."""
+    if urlsplit(url).scheme!='https':raise UpdateError('network')
+    result=bytearray();written=0;digest=hashlib.sha256()
+    # A slow line may take its time, a dead one may not: 15 seconds of silence end it, and so does less than 64 KB/s overall.
+    deadline=time.monotonic()+120+limit/65536
+    try:
+        with respond(url) as response:
             if response.status!=200 or response.headers.get('Content-Encoding') not in (None,'identity'):raise UpdateError('network')
             length=response.headers.get('Content-Length')
             if length is not None and (not length.isdecimal() or int(length)>limit or expected is not None and int(length)!=expected):
                 raise UpdateError('package_size')
             while True:
                 if cancel and cancel.is_set():raise UpdateError('cancelled')
-                if time.monotonic()-started>120:raise UpdateError('network')
+                if time.monotonic()>deadline:raise UpdateError('network')
                 chunk=response.read(min(65536,limit-written+1))
                 if not chunk:break
                 written+=len(chunk)
@@ -346,7 +375,7 @@ class Manager:
         self.keys=keys;self.origin=origin;self.current=current;self.transport=transport
         self.args=list(restart_args);self.lock=threading.RLock();self.cancel=threading.Event();self.thread=None
         self.state='idle' if self.root else 'unsupported';self.error=None;self.payload=None;self.envelope=None;self.received=0
-        self.automatic=False;self.seen=None;self.close_application=None;self.closed=False
+        self.automatic=False;self.seen=None;self.close_application=None;self.save_records=None;self.closed=False
         self.last_result=None
         self.failed_version=None
         self.lease=None
@@ -448,6 +477,7 @@ class Manager:
             if self.cancel.is_set():raise UpdateError('cancelled')
             with self.lock:self.state='backing_up'
             from .usage import backup
+            if self.save_records:self.save_records()
             try:
                 data=backup.create(self.data);backup.inspect(data)
             except backup.BackupError as error:

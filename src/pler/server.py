@@ -72,6 +72,7 @@ class Server(ThreadingHTTPServer):
             time.sleep(1.0)  # let the open page observe the authenticated restarting status
             self.shutdown()
         self.updates.close_application=update_shutdown
+        self.updates.save_records=lambda:self.dashboard.save()
         if self.updates.automatic and not self.updates.handoff:
             try:self.updates.check()
             except ValueError:pass
@@ -713,6 +714,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:body=json.loads(data)
                 except (ValueError,UnicodeError,RecursionError):raise backup.BackupError('invalid')
                 if body!={}:raise backup.BackupError('invalid')
+                self.server.dashboard.save()
                 data=backup.create()
                 self._send(200,data,'application/zip',filename='PLER-backup.zip')
         except backup.BackupError as error:

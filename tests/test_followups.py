@@ -17,7 +17,7 @@ from pler.usage.verdicts import session_code
 from test_adoption_api import IsolatedMetadata,join_scan
 import test_work_items_api as old_http
 import test_period_usage as native
-from test_logs import write_jsonl
+from test_logs import stored_text,write_jsonl
 
 NOW=datetime(2026,11,1,12,tzinfo=timezone.utc)
 PRIVATE='PRIVATE-FOLLOWUP-NOTE-CANARY'
@@ -208,7 +208,7 @@ class FollowupStorageTests(IsolatedMetadata):
             warm=claude_code.read(list(folders['claude'].glob('*.jsonl')),cache=FileCache('claude','followup-fixture'))
         self.assertEqual(measure(cx+warm),before)
         encoded=json.dumps(before);self.assertNotIn(native.SECRET,encoded);self.assertNotIn(native.TRANSCRIPT,encoded)
-        self.assertNotIn(native.TRANSCRIPT,(self.cache/'claude.json').read_text(encoding='utf-8'))
+        stored=stored_text(self.cache/'claude.json');self.assertIn('reply-0',stored);self.assertNotIn(native.TRANSCRIPT,stored)
 
     def test_legacy_two_keeps_goal_and_noop_bytes_then_upgrades_only_on_real_write(self):
         path=self.cache/w.FILENAME;data=json.loads(path.read_bytes());data['format']=2

@@ -1,4 +1,5 @@
 """Recovery proofs use invented data, local temporary caches, and no provider calls."""
+import base64
 import hashlib
 import io
 import json
@@ -11,9 +12,10 @@ import unittest
 import warnings
 from unittest.mock import patch
 import zipfile
+import zlib
 
 from pler import paths, statusline
-from pler.usage import archive, backup, preferences, scan, verdicts
+from pler.usage import archive, backup, packed, preferences, scan, verdicts
 from pler.usage.records import total
 from test_archive import claude_rows, codex_rows
 from test_logs import write_jsonl
@@ -144,11 +146,101 @@ class BackupTests(unittest.TestCase):
         def change(manifest, files):
             value = json.loads(files[archive.FILENAME])
             entry = next(iter(value['files'].values()))
-            entry['rows'][0]['secret'] = 'PRIVATE-CANARY'
-            entry['checksum'] = archive._measured(entry['rows'])
+            rows = packed.unpacked(entry)
+            rows[0]['secret'] = 'PRIVATE-CANARY'
+            entry.update(packed.pack(rows))
             files[archive.FILENAME] = archive._encoded(value)
-        with self.assertRaises(backup.BackupError):
+        with self.assertRaises(backup.BackupError) as caught:
             backup.inspect(self.rewrite(data, change))
+        self.assertEqual(caught.exception.code, 'invalid')
+
+    def test_packed_rows_hold_nothing_besides_the_rows(self):
+        self.seed()
+        data = backup.create()
+        def damaged(kind):
+            def change(manifest, files):
+                value = json.loads(files[archive.FILENAME])
+                entry = next(iter(value['files'].values()))
+                rows = packed.unpacked(entry)
+                if kind == 'spaced':  # the same rows, but room for other text between them
+                    body = json.dumps(rows, indent=1).encode()
+                    entry.update(size=len(body), checksum=hashlib.sha256(body).hexdigest(),
+                                 packed=base64.b64encode(zlib.compress(body)).decode())
+                elif kind == 'after':
+                    body = zlib.compress(packed.encode(rows)) + b'PRIVATE-CANARY'
+                    entry['packed'] = base64.b64encode(body).decode()
+                elif kind == 'larger':  # more text than it claims
+                    entry['packed'] = base64.b64encode(zlib.compress(packed.encode(rows) + b' ' * 10**6)).decode()
+                else:
+                    entry[kind] += 1
+                files[archive.FILENAME] = archive._encoded(value)
+            return change
+        for kind in ('spaced', 'after', 'larger', 'size', 'count'):
+            with self.subTest(kind=kind), self.assertRaises(backup.BackupError) as caught:
+                backup.inspect(self.rewrite(data, damaged(kind)))
+            self.assertEqual(caught.exception.code, 'invalid')
+
+    def earlier_archive(self):
+        """The same history as a version up to 0.9.35 stores it."""
+        value = json.loads((self.cache / archive.FILENAME).read_text('utf-8'))
+        files = {}
+        for key, entry in value['files'].items():
+            rows = packed.unpacked(entry)
+            files[key] = {name: entry[name] for name in ('agent', 'source', 'root', 'reader_key', 'last_seen', 'incomplete')}
+            files[key].update(rows=rows, checksum=hashlib.sha256(archive._encoded(rows)).hexdigest())
+        return archive._encoded(dict(format=1, files=files))
+
+    def test_history_of_an_earlier_version_is_backed_up_until_the_current_file_includes_it(self):
+        self.seed()
+        earlier = self.earlier_archive()
+        (self.cache / archive.FILENAME).unlink()
+        (self.cache / archive.LEGACY).write_bytes(earlier)
+        data = backup.create()
+        with zipfile.ZipFile(io.BytesIO(data)) as bundle:
+            self.assertEqual(bundle.read(archive.LEGACY), earlier)
+            self.assertNotIn(archive.FILENAME, bundle.namelist())
+        self.assertEqual(backup.inspect(data)['archive_files'], 2)
+        restored = self.root / 'recovered'
+        backup.restore(data, restored)
+        with patch.dict(os.environ, PLER_CACHE_DIR=str(restored)):
+            self.assertEqual(archive.archive_info()['stored_files'], 2)
+        # Both files, one of them newer: every log is counted once.
+        scan()
+        data = backup.create()
+        with zipfile.ZipFile(io.BytesIO(data)) as bundle:
+            self.assertIn(archive.FILENAME, bundle.namelist())
+            self.assertNotIn(archive.LEGACY, bundle.namelist())  # taken in, so it says nothing more
+        both = self.rewrite(data, lambda manifest, files: files.update({archive.LEGACY: earlier}))
+        self.assertEqual(backup.inspect(both)['archive_files'], 2)
+
+    def test_every_check_of_an_earlier_archive_still_applies(self):
+        self.seed()
+        earlier = json.loads(self.earlier_archive())
+        data = backup.create()
+        entry = next(iter(earlier['files'].values()))
+        original = json.dumps(entry)
+        def rows(change):
+            change(entry['rows'])
+            entry['checksum'] = hashlib.sha256(archive._encoded(entry['rows'])).hexdigest()
+        for change in (lambda: rows(lambda rows: rows[0].update(secret='PRIVATE-CANARY')), lambda: entry.update(checksum='0' * 64),
+                       lambda: entry.update(prompt='PRIVATE-CANARY'), lambda: entry.update(source=entry['source'] + '-different'),
+                       lambda: entry.update(incomplete='yes'), lambda: entry.pop('reader_key'), lambda: entry.update(rows='text')):
+            entry.clear(); entry.update(json.loads(original))
+            inspect = lambda: backup.inspect(self.rewrite(data, lambda manifest, files: files.update({archive.LEGACY: archive._encoded(earlier)})))
+            inspect()
+            change()
+            with self.assertRaises(backup.BackupError) as caught:
+                inspect()
+            self.assertEqual(caught.exception.code, 'invalid')
+        # The mark of an incomplete copy came with a later release.
+        entry.clear(); entry.update(json.loads(original)); entry.pop('incomplete')
+        inspect()
+        # Repeated names are refused however the file is spelled.
+        text = archive._encoded(earlier)
+        self.assertIn(b'{"files":{', text)
+        doubled = text.replace(b'{"files":{', b'{"files":{"%s":"PRIVATE-CANARY",' % next(iter(earlier['files'])).encode(), 1)
+        with self.assertRaises(backup.BackupError):
+            backup.inspect(self.rewrite(data, lambda manifest, files: files.update({archive.LEGACY: doubled})))
 
     def test_unknown_archive_entry_field_and_wrong_source_identity_refused(self):
         self.seed()

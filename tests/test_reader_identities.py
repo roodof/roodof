@@ -13,7 +13,7 @@ from unittest.mock import patch
 from pler.usage import codex
 from pler.usage.cache import FileCache, version
 from pler.usage.records import total
-from test_logs import write_jsonl
+from test_logs import stored_text, write_jsonl
 
 SECRET = 'INVENTED-PRIVATE-PROMPT-AND-COMMAND'
 IDENTITIES = ('session_id', 'id', 'parent_thread_id', 'response_id', 'compaction_response_id', 'turn_id', 'call_id')
@@ -109,7 +109,8 @@ class ReaderIdentityTests(unittest.TestCase):
                 cache = FileCache('identities-'+str(damaged), version(codex))
                 first, issues = codex.read([self.log], cache)
                 cache.save()
-                saved = cache.path.read_text('utf-8')
+                saved = stored_text(cache.path)
+                self.assertIn('token_usage_record', saved)
                 for private in (SECRET, 'base_instructions', 'arguments', 'content'):
                     self.assertNotIn(private, saved)
                 cached = FileCache('identities-'+str(damaged), version(codex))

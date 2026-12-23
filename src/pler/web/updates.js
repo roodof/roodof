@@ -13,7 +13,8 @@
     manual_required:'Bu sürüm veri biçimi değişikliği gerektiriyor. Bu güncelleyici onu otomatik kurmayacak; sürümün geçiş rehberini kullan.',
     downloading:'Güncelleme indiriliyor ve doğrulanıyor…',activating:'Güncellenmiş Roodof açılıyor…',preparing:'Yeni sürüm ayrı klasörde hazırlanıp sınanıyor…',backing_up:'Özel Roodof verisinin doğrulanmış yedeği hazırlanıyor…',
     restarting:'Roodof yeniden açılıyor. Yeni pencere hazır olduğunda bu sekmeyi kapatabilirsin.',error:'Güncelleme tamamlanamadı. Mevcut uygulama ve veriler korundu.',
-    network:'Yayın hizmetine ulaşılamadı. Bağlantını kontrol edip yeniden dene.',verify:'Güvenilir ve güncel sürüm bilgisi doğrulanamadı. Paket kurulmadı.',
+    network:'Yayın hizmetine ulaşılamadı. Bağlantını kontrol edip yeniden dene.',
+    certificate:'Yayın hizmetinin güvenlik sertifikası doğrulanamadı. Bilgisayarının tarih ve saatini kontrol edip yeniden dene. Sürerse kurulum dosyasını roodof.com adresinden indir.',verify:'Güvenilir ve güncel sürüm bilgisi doğrulanamadı. Paket kurulmadı.',
     package:'İndirilen paket doğrulamadan geçmedi. Paket kurulmadı.',prepare:'Yeni sürümün güvenli açılışı hazırlanamadı. Tekrar deneyebilirsin.',
     busy:'Aynı kurulum başka bir süreçte kullanılıyor veya önceki güncelleme inceleme bekliyor. Diğer Roodof örneğini kapatıp yeniden dene.',
     space:'Güncelleme için yeterli boş alan yok.',folder:'Kurulum veya veri klasörüne güvenli biçimde erişilemiyor.',settings:'Güncelleme tercihleri okunamadı veya kaydedilemedi.',
@@ -35,7 +36,8 @@
     manual_required:'This release changes the data format. This updater will not install it automatically; follow the release migration instructions.',
     downloading:'Downloading and verifying the update…',activating:'Opening the updated Roodof…',preparing:'Preparing and testing the new version in a separate folder…',backing_up:'Preparing a verified backup of private Roodof data…',
     restarting:'Roodof is reopening. You can close this tab when the new window is ready.',error:'The update could not finish. The current application and data were preserved.',
-    network:'The release service could not be reached. Check your connection and try again.',verify:'Trusted, current release information could not be verified. Nothing was installed.',
+    network:'The release service could not be reached. Check your connection and try again.',
+    certificate:'The security certificate of the release service could not be verified. Check your computer’s date and time, then try again. If this continues, download the installer from roodof.com.',verify:'Trusted, current release information could not be verified. Nothing was installed.',
     package:'The downloaded package failed verification. Nothing was installed.',prepare:'The new version could not be prepared safely. You can try again.',
     busy:'This installation is in use by another process or an earlier update needs review. Close the other Roodof instance and try again.',
     space:'There is not enough free disk space for the update.',folder:'The installation or data folder could not be accessed safely.',settings:'Update preferences could not be read or saved.',
@@ -63,7 +65,7 @@
   }
   let notified=false;
   function reason(code){
-    const labels={network:'network',invalid_release:'verify',untrusted_release:'verify',expired_release:'verify',
+    const labels={network:'network',certificate:'certificate',invalid_release:'verify',untrusted_release:'verify',expired_release:'verify',
       older_release:'verify',trust_unavailable:'verify',package_hash:'package',package_size:'package',
       invalid_package:'package',preflight:'prepare',prepare_failed:'prepare',busy_installation:'busy',
       application_busy:'occupied',shutdown_timeout:'shutdown',startup_failed:'startup',switch_failed:'switchFailed',

@@ -30,6 +30,9 @@ _CHUNK = 1 << 16
 _WALKS = {}
 _WALKS_LOCK = threading.Lock()
 MAX_WALKS = 256
+# (time, parents) of commits that earlier walks read, by objects folder: after a new commit only that one is opened.
+_READ = {}
+MAX_READ = 50000
 
 
 def _safe(path):
@@ -380,16 +383,21 @@ def on_branch(directory, targets, since=None, starts=None):
             return result  # objects borrowed from another repository are out of scope
         # Every id pushed is reachable from a tip, whether or not its own object can be read.
         heap, seen, complete = [], set(), True
+        with _WALKS_LOCK:
+            read = _READ.setdefault(str(store.base), {})
         def push(commit):
             nonlocal complete
             if commit in seen:
                 return
             seen.add(commit)
-            found = store.commit(commit)
+            found = read.get(commit)
             if found is None:
-                complete = False
-            else:
-                heapq.heappush(heap, (-(found[0] or 0), commit, found[1]))
+                found = store.commit(commit)
+                if found is None:
+                    complete = False
+                    return
+                read[commit] = found
+            heapq.heappush(heap, (-(found[0] or 0), commit, found[1]))
         for commit in starts:
             push(commit)
         cutoff = since - SLACK if since is not None else None
@@ -402,8 +410,10 @@ def on_branch(directory, targets, since=None, starts=None):
         exhausted = not heap or cutoff is not None and -heap[0][0] < cutoff
         for commit in targets:
             result[commit] = True if commit in seen else (False if exhausted and complete else None)
-        if None not in result.values():
-            with _WALKS_LOCK:
+        with _WALKS_LOCK:
+            if sum(map(len, _READ.values())) > MAX_READ:
+                _READ.clear()
+            if None not in result.values():
                 while len(_WALKS) >= MAX_WALKS:
                     _WALKS.pop(next(iter(_WALKS)))
                 _WALKS[key] = dict(result)

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -25,19 +26,65 @@ class DesktopTests(unittest.TestCase):
     @unittest.skipUnless(os.name == 'nt', 'Windows desktop')
     def test_secondary_focus_uses_only_the_primary_window_and_releases_on_exit(self):
         from pler.desktop_instance import claim
-        with tempfile.TemporaryDirectory() as folder, patch('pler.desktop_instance._focus') as focus:
+        with tempfile.TemporaryDirectory() as folder, patch('pler.desktop_instance._focus', return_value=True) as focus:
             with claim(folder) as primary:
-                with claim(folder) as early:
-                    self.assertIs(early, False)
-                focus.assert_called_once_with(0, 0)
                 primary.publish(121, 4567)
                 with claim(folder.upper()) as duplicate:
                     self.assertIs(duplicate, False)
-                focus.assert_called_with(121, 4567)
+                focus.assert_called_once_with(121, 4567)
                 with claim(Path(folder)/'another-installation') as other:
                     self.assertIsNot(other, False)
             with claim(folder) as reopened:
                 self.assertIsNot(reopened, False)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows desktop')
+    def test_a_start_without_a_window_to_show_waits_and_is_not_lost(self):
+        """Closing takes a moment after the window is gone, and loading takes one before it is there."""
+        from pler.desktop_instance import claim
+        from pler.updates import update_guard
+
+        def second_start(before, then=None):
+            """What a start gets while the first process shows no window: True for a window of its own."""
+            got = []
+
+            def start():
+                with claim(root) as instance:
+                    got.append(instance is not False)
+            thread = threading.Thread(target=start)
+            with claim(root) as primary:
+                primary.publish(*before)
+                thread.start()
+                time.sleep(.3)
+                self.assertEqual(got, [], 'it neither gives up nor opens a window beside the first process')
+                if then:
+                    then(primary)
+            thread.join(5)
+            return got
+
+        def shown(primary):
+            primary.publish(121, 4567)
+            time.sleep(.3)
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'program'
+            root.mkdir()
+            closed, loading = (os.getpid(), 1), (0, 0)  # no window has the handle 1
+            self.assertEqual(second_start(closed), [True])
+            self.assertEqual(second_start(loading), [True], 'closed before it was ready')
+            with patch('pler.desktop_instance._focus', side_effect=lambda pid, hwnd: hwnd == 4567) as focus:
+                self.assertEqual(second_start(loading, shown), [False])
+                focus.assert_called_with(121, 4567)
+            handoff = lambda _: update_guard(root).write_text(str(os.getpid()))
+            self.assertEqual(second_start(closed, handoff), [False], 'the updater opens the next window')
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows desktop')
+    def test_a_start_does_not_wait_forever_for_a_process_that_never_ends(self):
+        from pler.desktop_instance import claim
+        with tempfile.TemporaryDirectory() as folder, patch('pler.desktop_instance._LIMIT', .2), claim(folder):
+            before = time.monotonic()
+            with claim(folder) as second:
+                self.assertIs(second, False)
+            self.assertGreaterEqual(time.monotonic() - before, .2)
 
     @unittest.skipUnless(os.name == 'nt', 'Windows desktop')
     def test_only_the_update_handoff_can_launch_during_a_live_switch(self):
@@ -65,15 +112,16 @@ class DesktopTests(unittest.TestCase):
         user.GetForegroundWindow.return_value=77
         user.GetWindowLongW.return_value=0
         with patch('ctypes.WinDLL',create=True,return_value=user):
-            _focus(999,77)
+            self.assertIs(_focus(0,0),False)
+            self.assertIs(_focus(999,77),False)
             user.SetForegroundWindow.assert_not_called()
-            _focus(123,77)
+            self.assertIs(_focus(123,77),True)
             self.assertEqual(user.ShowWindowAsync.call_args.args[1],9)
             self.assertEqual(user.SetForegroundWindow.call_args.args[0].value,77)
             user.SetWindowPos.assert_not_called()
             user.SetForegroundWindow.return_value=False
             user.IsIconic.return_value=False
-            _focus(123,77)
+            self.assertIs(_focus(123,77),True)
             self.assertEqual(user.ShowWindowAsync.call_count,1)
             self.assertEqual(user.SetWindowPos.call_count,2)
             self.assertEqual(user.SetForegroundWindow.call_count,2)

@@ -2,8 +2,10 @@
 import http.client
 import io
 import json
-from pathlib import Path
+import os
+from pathlib import Path, PureWindowsPath
 import threading
+import unittest
 import zipfile
 from contextlib import contextmanager
 import stat
@@ -160,7 +162,7 @@ class LogSourceTests(IsolatedMetadata):
         events=[]
         root=r'\\wsl.localhost\Ubuntu\home\invented\.codex\sessions'
         def status(): events.append('status'); return {'ubuntu':'Ubuntu'}
-        def directory(*_):
+        def directory(*_,**__):  # Path.exists() of Python 3.12 and later passes follow_symlinks on
             self.assertIn('status',events);events.append('directory')
             return SimpleNamespace(st_mode=stat.S_IFDIR)
         @contextmanager
@@ -171,8 +173,10 @@ class LogSourceTests(IsolatedMetadata):
                 patch.object(Path,'stat',side_effect=directory),patch.object(Path,'is_dir',return_value=False), \
                 patch.object(sources.os,'scandir',side_effect=entries):
             result=sources.check('codex',root)
-        self.assertEqual(result,dict(ok=True,roots=[root],kind='wsl',known=[],new=[root]))
+        shown=str(Path(PureWindowsPath(root)))  # as this system writes it, so the order is checked on Linux and macOS too
+        self.assertEqual(result,dict(ok=True,roots=[shown],kind='wsl',known=[],new=[shown]))
 
+    @unittest.skipUnless(os.name=='nt','only Windows reads WSL folders, and the search needs its path objects')
     def test_saved_wsl_root_registers_existing_capability_for_extra_discovery(self):
         from pler.usage import codex,discovery
         root=r'\\wsl.localhost\Ubuntu\home\invented\.codex\sessions'

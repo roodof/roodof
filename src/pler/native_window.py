@@ -27,21 +27,21 @@ def close_gate(gate):
 
 
 def focus(pid, hwnd):
-    """Bring one window to the front, only if it still belongs to the process that published it."""
+    """Bring one window to the front, only if it still belongs to the process that published it. False without one."""
     if not pid or not hwnd:
-        return  # The first window is still loading and will show itself.
+        return False
     user = c.WinDLL('user32', use_last_error=True)
     user.GetWindowThreadProcessId.argtypes = [c.c_void_p, c.POINTER(c.c_ulong)]
     actual = c.c_ulong()
     if not user.GetWindowThreadProcessId(hwnd, c.byref(actual)) or actual.value != pid:
-        return
+        return False
     handle = c.c_void_p(hwnd)
     if user.IsIconic(handle):
         user.ShowWindowAsync(handle, 9)  # SW_RESTORE preserves maximized placement.
     elif not user.IsWindowVisible(handle):
         user.ShowWindowAsync(handle, 5)  # SW_SHOW
     if user.SetForegroundWindow(handle) and user.GetForegroundWindow() == hwnd:
-        return
+        return True
     # Windows can reserve keyboard focus for another application. Raise the
     # requested window visually without taking keyboard input or moving it.
     ex_style, topmost = -20, 0x0008
@@ -51,3 +51,4 @@ def focus(pid, hwnd):
             # Return immediately to the normal window group, at its front.
             user.SetWindowPos(handle, c.c_void_p(-2), 0, 0, 0, 0, flags)
     user.FlashWindow(handle, True)
+    return True

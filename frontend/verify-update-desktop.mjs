@@ -12,7 +12,8 @@ const mine=page=>page.evaluate(async()=>{await loadUsage();return {works:usageSt
 // Three independent witnesses of the running version: the program behind the window, the server, and Settings > Updates.
 async function versions(page,shot){
  const running=main(await native('windows'))[0]?.program;
- const served=await page.evaluate(()=>fetch('/api/health').then(async answer=>({status:answer.status,...await answer.json()})));
+ // The window reports itself complete a moment after its page shows data. The update worker waits for that report, too.
+ const served=await page.evaluate(async()=>{for(const end=Date.now()+10000;;await new Promise(done=>setTimeout(done,100))){const answer=await fetch('/api/health'),body=await answer.json();if(answer.status===200||Date.now()>end)return {status:answer.status,...body};}});
  await page.evaluate(()=>{if(document.getElementById('usage-update-dialog').open)document.getElementById('usage-update-dialog').close();});
  await page.locator('[data-route=settings]').click();await page.locator('#settings-tab-general').click();await page.locator('#usage-update-open').click();
  const shown=await page.locator('#usage-update-version').innerText();if(shot)await page.screenshot({path:path.join(out,shot)});
@@ -48,9 +49,10 @@ try{
  const tried=[];let back=null;
  await until('the starting version returns',async()=>{
   for(const item of main(await native('windows')))if(!tried.includes(item.program))tried.push(item.program);
+  // nextWindow names a window once: one that is still opening is kept and asked again, a closed one makes room for the next.
+  if(back&&(back.page.isClosed()||!back.browser.isConnected()))back=null;
   back=back||await nextWindow(200).catch(()=>null);
-  if(back&&(back.page.isClosed()||!await back.page.evaluate(()=>typeof usageState!=='undefined'&&(document.documentElement.dataset.boot||'ready')==='ready').catch(()=>false)))back=null;
-  return back;
+  return back&&await back.page.evaluate(()=>typeof usageState!=='undefined'&&(document.documentElement.dataset.boot||'ready')==='ready').catch(()=>false)?back:null;
  },90000);
  at=back;await ready(at.page);const returned=Date.now();
  // Versions before 0.9.34 did not open this explanation by themselves. That one cannot be changed any more; it is recorded.

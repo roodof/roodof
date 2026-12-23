@@ -1,3 +1,16 @@
+# Roodof 0.9.36 — Windows early beta, 23 December 2026
+
+- Updates work on a newly installed Windows. Such a computer holds few root certificates, so the update check reported an unreachable release service. Roodof now lets Windows judge the certificate and then repeats its own full check.
+- A slow connection can finish the download. The time limit follows the package size instead of ending every download after two minutes. Fifteen seconds without data still end it.
+- A certificate problem has its own message, which names the computer's clock and the installer as the next steps.
+- While the first-start panel is open, the marked menu entry opens its page. Until now that click did nothing, so Sessions looked broken on a new installation.
+- A refresh stays light while an agent works. Until now one new reply made Roodof read and merge its whole history again. It now merges only the logs that changed and those that share a conversation, reply or task with them. On an invented history of 525 logs, such a refresh took 2 seconds instead of 25 and read 19 MB instead of 221 MB. The numbers equal those of a complete read, which still happens at every start and once a day.
+- A full history store no longer blocks the page. Once the stored history had reached its 64 MB limit, a read could end with an error: the page kept its old numbers, and after a restart it showed none. Every log that is in place is now counted whatever the store holds. When the store is full, copies of such logs make room first and the history of deleted logs stays longest.
+- The stored history is compressed and moves to `metadata-archive-v2.json`. It holds twice as much, 128 MB of records, in at most 24 MB on disk. The earlier file is taken over once and stays for 30 days after its last change, so that an older version restored after a failed update still finds its history.
+- What a refresh found is saved every ten minutes, when Roodof closes, and before a backup or an update, instead of rewriting about 110 MB each time. The records of a deleted log are saved at once.
+- Session titles and Git line counts are read again only for files that changed.
+- Opening Roodof again right after closing it always opens a window. The closed program needs up to half a second to end, and a start in that time did nothing.
+
 # Roodof 0.9.35 — Windows early beta, 22 December 2026
 
 - Open the same installation again to bring its existing window forward. If an update fails, Roodof explains the failure and offers a retry.

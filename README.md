@@ -27,11 +27,11 @@ See what Claude Code and Codex used, from their own logs on your computer: token
 
 ## Windows quick start
 
-**0.9.35 · Windows early beta** · The app verifies the scripts and checks that the update controls are usable before reporting a healthy startup. A damaged component is named on the retry screen. Opening the same Windows installation again brings its window forward.
+**0.9.36 · Windows early beta** · A refresh stays light while an agent works. On an invented history of 525 logs, one new reply shows after 2 seconds instead of 25. Your stored history is compressed and has room for twice as many records, and a full store no longer hides your data. Updates also work on a newly installed Windows and over a slow connection.
 
-> **Already using Roodof?** Open **Settings → General → Updates** to check for 0.9.35. Usage and account limits appear while Git history loads.
+> **Already using Roodof?** Open **Settings → General → Updates** to check for 0.9.36. Your history and preferences stay. Earlier versions can fail to reach the update service, stop a download after two minutes or show no data at all. In that case close Roodof and run the installer below once; it replaces the program and keeps your history.
 
-1. Download **[Roodof-Setup-0.9.35.exe](https://roodof.com/downloads/Roodof-Setup-0.9.35.exe)**. It installs for your user only: no administrator rights and no separate Python needed.
+1. Download **[Roodof-Setup-0.9.36.exe](https://roodof.com/downloads/Roodof-Setup-0.9.36.exe)**. It installs for your user only: no administrator rights and no separate Python needed.
 2. The installer is not code-signed yet, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** if you trust the download. The file sizes and SHA-256 hashes are listed on [roodof.com](https://roodof.com/).
 3. Open Roodof from Start or the desktop shortcut and choose **See your sessions**. If nothing appears, widen the filters or use **Add a log folder** (for example a running WSL distribution).
 
@@ -59,9 +59,9 @@ Search by project, model or session code. Sort by last activity, start, tokens, 
 
 ### Account limits
 
-![Remaining quota, reset times and latest readings in the 0.9.33 demo](docs/screenshots/limits-033-en.png)
+![Remaining quota, reset times and latest readings with demo data](docs/screenshots/account-limits-en.jpg)
 
-In 0.9.33, each bar shows how much quota is **left**. Check the reset time and the timestamp of the last reading. An expired forecast disappears without hiding a recent reading. After a reset or an expired reading, Roodof waits for new data.
+Each bar shows how much quota is **left**. Check the reset time and the timestamp of the last reading. An expired forecast disappears without hiding a recent reading. After a reset or an expired reading, Roodof waits for new data.
 
 Choose **Read logs again** for a one-time check or **Watch for new readings** to keep checking while the app is open. Codex supplies readings through local logs. Without any reading, the card states the reason. For Claude Code, run the command shown on the card once in a terminal; it belongs to your installation (`Roodof.cmd statusline --install` in the Windows package). Limits are account-wide and ignore the page filters. Token activity alone cannot tell Roodof your remaining allowance. Expand **Plans and token breakdown** for the cost comparison.
 

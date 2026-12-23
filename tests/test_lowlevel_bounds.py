@@ -79,7 +79,7 @@ class MetadataReadBounds(unittest.TestCase):
             (Path(folder)/'codex.json').write_bytes(b'['*1500+b'0'+b']'*1500)
             cache=FileCache('codex','invented-key')
             self.assertEqual(cache.old,{})
-            self.assertFalse(cache.intact)
+            self.assertIsNone(cache.saved)
 
     def test_over_nested_preference_is_closed_and_can_be_repaired_by_an_explicit_choice(self):
         with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,PLER_CACHE_DIR=folder):

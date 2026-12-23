@@ -28,15 +28,21 @@ MAX_COMMITS = 200        # commits measured per repository and scan
 MAX_FILES = 400          # changed files measured per commit
 MAX_BYTES = 256 << 20    # file contents inflated per repository and scan
 MAX_MEMO = 20000
+MAX_CHANGES = 30000
 MAX_TREES = 4096         # distinct trees retained per repository and scan
 MAX_ENTRIES = 100000     # parsed tree entries and traversal visits, independently bounded
 MAX_TREE_DEPTH = 128
 _TEXT_PROBE = 8000
 _FIELDS = ('added', 'kept', 'files', 'skipped')
 _DIGEST = re.compile('[0-9a-f]{64}')
+_SHORT = re.compile('[0-9a-f]{32}')
+_COUNTED = re.compile('[0-9A-Za-z]')
 # Counts only, under a digest of (repository, HEAD, commit): objects named by their ids never change, so a
 # later read of the same HEAD reuses the counts instead of reading the files again.
 _MEMO = {}
+# The same for one changed file, under a digest of its three contents (before the commit, after it, at HEAD). When
+# HEAD moves on, only the files that differ there are read again. The least recently used come first.
+_CHANGES = {}
 _VERSION = None
 
 
@@ -54,6 +60,20 @@ def _key(directory, tip, commit):
     return hashlib.sha256('\0'.join((str(directory), tip, commit)).encode('utf-8', 'surrogatepass')).hexdigest()
 
 
+def _change_key(old, new, now):
+    return hashlib.sha256('\0'.join((old or '', new, now or '')).encode('ascii')).hexdigest()[:32]
+
+
+def _use_changes(used):
+    """Move the changes one repository needed behind the others; when there is no room for all, those go first."""
+    for key in used:
+        _CHANGES.pop(key, None)
+    kept = list(used.items())[:MAX_CHANGES]
+    for key in list(_CHANGES)[:max(0, len(_CHANGES) + len(kept) - MAX_CHANGES)]:
+        del _CHANGES[key]
+    _CHANGES.update(kept)
+
+
 def _version():
     """Changes with the counting code, so counts from another version are never reused."""
     global _VERSION
@@ -67,11 +87,11 @@ def _version():
 
 class Saved:
     """Counts kept in Roodof's cache folder (git-survival.json), so that a restart does not read the same files
-    again. Each key is a one-way digest of repository folder, HEAD and commit; each value is the four counts.
-    No path, commit id, name or text is written. The file is rebuildable: cache reset removes it, and a
-    damaged file or one written by other counting code is ignored."""
+    again. Each key is a one-way digest of repository folder, HEAD and commit, or of the ids of one changed
+    file's contents; each value is the four counts. No path, commit id, name or text is written. The file is
+    rebuildable: cache reset removes it, and a damaged file or one written by other counting code is ignored."""
     FILENAME = 'git-survival.json'
-    MAX_SIZE = 4 << 20
+    MAX_SIZE = 8 << 20
 
     def __init__(self, base=None):
         self.base, self.loaded, self.saved = base, False, None
@@ -80,52 +100,59 @@ class Saved:
         return cache_file(self.FILENAME) if self.base is None else cache_file(self.FILENAME, self.base)
 
     def load(self):
-        """The saved counts, the first time only; {} when there are none or they cannot be used."""
+        """The saved counts of commits and of changed files, the first time only; none when they cannot be used."""
         if self.loaded:
-            return {}
+            return {}, {}
         self.loaded = True
         path = self._path()
         try:
             if path is None:
-                return {}
+                return {}, {}
             size = path.stat().st_size
             if size > self.MAX_SIZE:
-                return {}
+                return {}, {}
             with path.open('rb') as stream:
                 data = stream.read(size + 1)
             if len(data) != size:
-                return {}
+                return {}, {}
             value = json.loads(data.decode('utf-8'))
             if (not isinstance(value, dict) or type(value.get('format')) is not int or value['format'] != 1
-                    or value.get('version') != _version() or not isinstance(value.get('counts'), dict)):
-                return {}
-            counts = {key: dict(zip(_FIELDS, numbers)) for key, numbers in value['counts'].items()
-                      if isinstance(key, str) and _DIGEST.fullmatch(key) and _counts(numbers)}
+                    or value.get('version') != _version()
+                    or not all(isinstance(value.get(name), dict) for name in ('counts', 'changes'))):
+                return {}, {}
+            counts, changes = ({key: dict(zip(_FIELDS, numbers)) for key, numbers in value[name].items()
+                                if form.fullmatch(key) and _counts(numbers)}
+                               for name, form in (('counts', _DIGEST), ('changes', _SHORT)))
         except (OSError, ValueError, AttributeError, RecursionError):
-            return {}
-        self.saved = frozenset(counts)
-        return dict(list(counts.items())[:MAX_MEMO])
+            return {}, {}
+        self.saved = frozenset(counts), frozenset(changes)
+        return dict(list(counts.items())[:MAX_MEMO]), dict(list(changes.items())[-MAX_CHANGES:])
 
-    def save(self, memo):
-        """Replace the file with `memo` when its keys differ from what was last read or written; a file that
-        cannot be written is skipped, never an error."""
+    @staticmethod
+    def _clean(memo, form, maximum):
         clean = {}
         for key, value in memo.items():
-            if len(clean) >= MAX_MEMO:
+            if len(clean) >= maximum:
                 break
-            if not isinstance(key, str) or not _DIGEST.fullmatch(key) or not isinstance(value, dict):
+            if not isinstance(key, str) or not form.fullmatch(key) or not isinstance(value, dict):
                 continue
             numbers = [value.get(name) for name in _FIELDS]
             if _counts(numbers):
                 clean[key] = numbers
-        keys = frozenset(clean)
+        return clean
+
+    def save(self, memo, changes=None):
+        """Replace the file with `memo` and `changes` when their keys differ from what was last read or written; a
+        file that cannot be written is skipped, never an error."""
+        counts, changes = self._clean(memo, _DIGEST, MAX_MEMO), self._clean(changes or {}, _SHORT, MAX_CHANGES)
+        keys = frozenset(counts), frozenset(changes)
         path = self._path()
         if keys == self.saved or path is None:
             return
         temporary = None
         try:
             body = json.dumps(dict(format=1, version=_version(),
-                                   counts=clean),
+                                   counts=counts, changes=changes),
                               separators=(',', ':'))
             if len(body) > self.MAX_SIZE:
                 return
@@ -183,6 +210,8 @@ class _Reader:
         self.store, self.size, self.trees, self.files, self.spent = Objects(Path(directory), size), size, {}, {}, 0
         self.entries = self.visits = 0
         self.limited = False
+        self.unread = set()  # ids whose content could not be read; it may be there another time
+        self.changes = {}    # the counts of every changed file this reader came across, by _change_key
 
     def limit(self):
         self.limited = True
@@ -244,22 +273,48 @@ class _Reader:
             if self.spent < MAX_BYTES:
                 found = self.store._object(bytes.fromhex(hexed))
                 checkpoint()
-                if found and found[0] == 3 and len(found[1]) < MAX_OBJECT and b'\0' not in found[1][:_TEXT_PROBE]:
+                if not found:
+                    self.unread.add(hexed)
+                elif found[0] == 3 and len(found[1]) < MAX_OBJECT and b'\0' not in found[1][:_TEXT_PROBE]:
                     if self.spent + len(found[1]) > MAX_BYTES:
                         self.limited = True
                         self.files[hexed] = None
                         return None
                     self.spent += len(found[1])
-                    value = Counter()
-                    for raw in found[1].decode('utf-8', 'replace').splitlines():
+                    value, rows = Counter(), found[1].decode('utf-8', 'replace').splitlines()
+                    for start in range(0, len(rows), 1024):
                         checkpoint()
-                        line = raw.strip()
-                        if any(char.isalnum() for char in line):
-                            value[line] += 1
+                        value.update(line for line in map(str.strip, rows[start:start + 1024])
+                                     if _COUNTED.search(line) or any(map(str.isalnum, line)))
             else:
                 self.limited = True
             self.files[hexed] = value
         return self.files[hexed]
+
+    def compare(self, old, new, now):
+        """The four counts of one changed file: its contents before the commit, after it and at HEAD."""
+        key = _change_key(old, new, now)
+        counts = self.changes.get(key) or _CHANGES.get(key)
+        if counts is None:
+            counts = dict(zip(_FIELDS, self._compare(old, new, now)))
+            if self.limited or not self.unread.isdisjoint((old, new, now)):
+                return counts
+        self.changes[key] = counts
+        return counts
+
+    def _compare(self, old, new, now):
+        before = self.lines(old) if old else Counter()
+        after = self.lines(new)
+        if before is None or after is None:
+            return 0, 0, 0, 1
+        grown = after - before
+        if not grown:
+            return 0, 0, 0, 0
+        current = self.lines(now) if now else Counter()
+        if current is None:
+            return 0, 0, 0, 1
+        return (sum(grown.values()),
+                sum(min(count, max(0, current[line] - before[line])) for line, count in grown.items()), 1, 0)
 
     def changed(self, old, new, prefix=()):
         """(path parts, old file id or None, new file id) for files added or changed between two trees."""
@@ -314,10 +369,12 @@ def survival(directory, commits, since=None, store=None):
     if tip is None:
         return result
     if store is not None:
-        saved = store.load()
+        saved, changes = store.load()
         if len(_MEMO) + len(saved) > MAX_MEMO:
             _MEMO.clear()
         _MEMO.update(saved)
+        if changes:
+            _use_changes(changes)
     keys = {commit: _key(directory, tip, commit) for commit in commits}
     known = {commit: dict(_MEMO[keys[commit]]) for commit in commits if keys[commit] in _MEMO}
     result.update(known)
@@ -344,37 +401,24 @@ def survival(directory, commits, since=None, store=None):
             parent = reader.commit(found[1][0])
             if parent is None:
                 continue
-            added = kept = measured = skipped = 0
+            counts = dict.fromkeys(_FIELDS, 0)
             try:
                 for index, (parts, old, new) in enumerate(reader.changed(parent[0], found[0])):
                     checkpoint()
                     if index >= MAX_FILES:
                         reader.limit()  # do not invent an exact skipped count from an unvisited tail
-                    before = reader.lines(old) if old else Counter()
-                    after = reader.lines(new)
-                    if before is None or after is None:
-                        skipped += 1
-                        continue
-                    grown = after - before
-                    if not grown:
-                        continue
-                    now_id = reader.find(top[0], parts)
-                    now = reader.lines(now_id) if now_id else Counter()
-                    if now is None:
-                        skipped += 1
-                        continue
-                    measured += 1
-                    added += sum(grown.values())
-                    kept += sum(min(count, max(0, now[line] - before[line])) for line, count in grown.items())
+                    for name, number in reader.compare(old, new, reader.find(top[0], parts)).items():
+                        counts[name] += number
             except (ValueError, IndexError):
                 continue
-            result[commit] = dict(added=added, kept=kept, files=measured, skipped=skipped)
+            result[commit] = counts
             if not reader.limited and reader.spent < MAX_BYTES:  # partial counts are never remembered
                 if len(_MEMO) >= MAX_MEMO:
                     _MEMO.clear()
                 _MEMO[keys[commit]] = dict(result[commit])
+        _use_changes(reader.changes)
         if store is not None:
-            store.save(_MEMO)
+            store.save(_MEMO, _CHANGES)
         return result
     except (OSError, ValueError, MemoryError):
         return result

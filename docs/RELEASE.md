@@ -1,3 +1,11 @@
+# Roodof 0.9.36 — Windows erken beta, 23 Aralık 2026
+
+Yenileme yalnız değişen günlükleri ve onlarla kayıt paylaşanları okur. Tam okuma her açılışta ve günde bir kez yapılır. Geçmiş, sıkıştırılmış `metadata-archive-v2.json` dosyasına taşınır; eski dosya bir kez devralınır ve 30 gün kalır. Dolu arşiv taramayı artık durdurmaz. Güncelleme denetimi yeni kurulmuş Windows'ta da çalışır, indirme süresi paket boyutuna göre belirlenir. Pencere kapatıldıktan hemen sonra gelen açılış önceki işlemin bitmesini bekler ve kendi penceresini açar.
+
+Paket ve kurucu, yayın dalındaki commit'ten GitHub Actions üzerinde derlenir (`windows-build.yml`). Python paketi aynı commit'ten üretilir ve içindeki dosyalar Windows ZIP'iyle karşılaştırılır. Güncelleme kanalı biçimi 2, kullanım şeması, iş kaydı biçimi ve yedek biçimi değişmedi. Herkese açık kanalda 0.9.33 ve 0.9.35'ten doğrudan 0.9.36'ya geçilir. Güncelleme bilgisi mevcut anahtarla imzalıdır. Windows kurucusunda yayıncı imzası yoktur.
+
+Güncelleme denetimi başarısız olan, indirmesi iki dakikada kesilen veya veri göstermeyen eski sürümlerde kurucu bir kez elle çalıştırılır. Geçmiş korunur.
+
 # Roodof 0.9.35 — Windows erken beta, 22 Aralık 2026
 
 Uygulama betikleri derlemede kaydedilen SHA-256 değerleriyle hem paket denetiminde hem tarayıcıda doğrulanır. Taşınabilir uygulama, yerel güncelleme durumunu okuyup düğmeyi etkinleştirmeden hazır sayılmaz. Bu kontrol internet bağlantısı gerektirmez.

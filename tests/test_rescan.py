@@ -286,8 +286,8 @@ class RescanTests(unittest.TestCase):
 
     def test_a_stale_archive_snapshot_is_not_kept(self):
         original = archive.Archive.finish
-        def stale(board):
-            return dict(original(board), stale_snapshot=True)
+        def stale(board, *args):
+            return dict(original(board, *args), stale_snapshot=True)
         with patch.object(archive.Archive, 'finish', stale):
             self.read()
         self.assertIsNone(self.memo.kept)
